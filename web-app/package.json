@@ -1,0 +1,26 @@
+{
+  "name": "jps-workbench",
+  "version": "0.0.1-SNAPSHOT",
+  "description": "Experimental Web App project",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iqbserve/jps-workbench.git"
+  },
+  "keywords": [],
+  "bugs": {
+    "url": "https://github.com/iqbserve/jps-workbench/issues"
+  },
+  "homepage": "https://github.com/iqbserve/jps-workbench#readme",
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.2.0",
+    "globals": "^17.5.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.58.1"
+  },
+  "scripts": {
+    "build": "tsc && node copy-assets.mjs cp",
+    "lint": "npx eslint",
+    "cp": "node copy-assets.mjs cp"
+  }
+}

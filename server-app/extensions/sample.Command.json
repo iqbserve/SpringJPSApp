@@ -1,0 +1,8 @@
+{
+  "binPath": "./bin/spring.jps.sample.CommandExtension-0.0.1-SNAPSHOT.jar",
+  "devPath": "",
+  "className": "spring.jps.sample.SampleCommand",
+  "libs": [],
+  "runMethod": "execute",
+  "scope": ""
+}

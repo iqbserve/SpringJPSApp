@@ -1,0 +1,6 @@
+# Files and directories #
+**/node_modules
+**/assets/js
+**/dist
+**/.vscode
+**/.sonarlint

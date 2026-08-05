@@ -1,0 +1,45 @@
+{
+	"folders": [
+		{
+			"path": "./"
+		}
+	],
+	"settings": {
+		"maven.view": "hierarchical",
+		"java.dependency.packagePresentation": "flat",
+		"java.configuration.updateBuildConfiguration": "disabled",
+		"java.dependency.enableDependencyCheckup": false,
+		"js/ts.implicitProjectConfig.target": "ES6",
+		"java.configuration.detectJdksAtStart": false,
+		"java.debug.settings.exceptionBreakpoint.skipClasses": [],
+		"java.configuration.runtimes": [],
+		"java.compile.nullAnalysis.mode": "disabled",
+		"java.import.exclusions": [
+			"**/node_modules/**",
+			"**/.metadata/**",
+			"**/archetype-resources/**",
+			"**/META-INF/maven/**"
+		],
+		"maven.excludedFolders": [
+			"**/workspace",
+			"**/node_modules",
+			"**/target",
+			"**/bin",
+			"**/archetype-resources"
+		]
+	},
+	"launch": {
+		"configurations": [
+			{
+				"type": "java",
+				"name": "SpringJPSApp",
+				"projectName": "spring.jps.PersonalServerApp",
+				"request": "launch",
+				"console": "internalConsole",
+				"cwd": "./server-app",
+				"mainClass": "spring.jps.Application",
+				"args": ""
+			}
+		]
+	}
+}

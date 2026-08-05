@@ -1,0 +1,5 @@
+[
+	"sample.Command",
+	"sample.DBConnectionExtension",
+	"sample.JSPlaygroundExtension"
+]

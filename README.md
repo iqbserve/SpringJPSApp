@@ -1,13 +1,13 @@
 # Spring - Personal Server App
 
-A small, experimental scaffold for building individual All-in-One apps and tools based on Spring Boot
+A small, experimental scaffold for building individual All-in-One apps and tools based on Spring Boot.
 
 The spring app serves as an extensible micro server. The web app as the extensible frontend.
 
-In this context, 'extensible' means that new user functionalities can be implemented without having to modify or rebuild the Spring application itself.
+In this context, 'extensible' means that new functionalities can be implemented <b>without</b> having to modify or rebuild the Spring application itself.
 
 That can be done by:
-- adding java extensions to the server 
-- adding javascripts to the server 
-- adding javascript modules to the web app
-- or just by building something new ...
+- adding java extensions for the server 
+- adding javascripts for the server 
+- adding or changing js modules in the web app
+- and of course, by just building something new ...

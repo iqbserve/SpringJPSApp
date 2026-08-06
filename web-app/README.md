@@ -1,3 +1,5 @@
-## Experimental Web App project
+## Web App project
 
-The project is an unplugged fork of the <a href="https://github.com/iqbserve/web-app">Jamn Web Workbench</a>.
+Embedded web frontend project for the Spring Personal Server App.
+
+The project generates the web application into a separate folder (http) that is accessible at runtime - not as a static embedded resource of the spring app.

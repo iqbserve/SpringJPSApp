@@ -2,15 +2,7 @@
   "name": "jps-workbench",
   "version": "0.0.1-SNAPSHOT",
   "description": "Experimental Web App project",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/iqbserve/jps-workbench.git"
-  },
-  "keywords": [],
-  "bugs": {
-    "url": "https://github.com/iqbserve/jps-workbench/issues"
-  },
-  "homepage": "https://github.com/iqbserve/jps-workbench#readme",
+  "homepage": "https://github.com/iqbserve/SpringJPSApp/tree/master/web-app",
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "eslint": "^10.2.0",

@@ -11,3 +11,5 @@ That can be done by:
 - adding javascripts for the server 
 - adding or changing js modules in the web app
 - and of course, by just building something new ...
+
+see also: <a href="https://github.com/iqbserve/JamnJPSApp">JamnJPSApp</a>

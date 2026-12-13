@@ -58,7 +58,7 @@ public class RunJavaScriptProcessor implements WsoMessageProcessor {
                     context.sendMessage(responseMsg);
                 }
             } else {
-                String errorText = String.format("No JavaScriptProvider available");
+                String errorText = "No JavaScriptProvider available";
                 LOG.error(errorText);
                 responseMsg.setError(errorText);
                 context.sendMessage(responseMsg);

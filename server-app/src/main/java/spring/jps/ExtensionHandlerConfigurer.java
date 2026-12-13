@@ -31,7 +31,7 @@ public class ExtensionHandlerConfigurer {
         Path appHome = config.getHomePath();
         ExtensionHandler extensionHandler = null;
 
-        List<String> lErrors = new ArrayList<>();
+        List<String> errors = new ArrayList<>();
         try {
             Path rootPath = Tool.ensureSubDir(config.getExtensionRoot(), appHome);
             Tool.ensureSubDir(config.getExtensionBin(), rootPath);
@@ -51,19 +51,19 @@ public class ExtensionHandlerConfigurer {
 
             extensionHandler = new ExtensionHandler(rootPath, config, webServiceRegistry, json);
 
-            String lAutoloadSrc = new String(Files.readAllBytes(filePath));
-            List<String> lAutoLoadList = Arrays.asList(json.toObject(lAutoloadSrc, String[].class));
-            for (String name : lAutoLoadList) {
+            String autoloadSrc = new String(Files.readAllBytes(filePath));
+            List<String> autoLoadList = Arrays.asList(json.toObject(autoloadSrc, String[].class));
+            for (String name : autoLoadList) {
                 try {
                     extensionHandler.loadExtension(name);
                 } catch (Exception e) {
-                    lErrors.add(e.toString());
+                    errors.add(e.toString());
                 }
             }
 
-            if (!lErrors.isEmpty()) {
-                String lMsg = String.format("Extension initialization error(s): %s", lErrors);
-                LOG.error(lMsg);
+            if (!errors.isEmpty()) {
+                String msg = String.format("Extension initialization error(s): %s", errors);
+                LOG.error(msg);
             }
 
             LOG.info("Extension handler initialized: [{}]", Tool.lastPartsOf(rootPath, 2));

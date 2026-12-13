@@ -14,8 +14,8 @@ public class WebConfigurer implements WebMvcConfigurer {
 
     private final AppConfig config;
 
-    public WebConfigurer(AppConfig pConfig) {
-        this.config = pConfig;
+    public WebConfigurer(AppConfig config) {
+        this.config = config;
     }
 
     @Override

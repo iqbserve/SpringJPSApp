@@ -20,18 +20,18 @@ public class SampleCommand {
     // constructor with a standard host context map
     // providing only standard java objects
     @SuppressWarnings("unchecked")
-    public SampleCommand(Map<String, Object> pCtx) {
-        name = (String) pCtx.getOrDefault("name", "unknown");
-        hostOutput = (Consumer<String>) pCtx.get("output");
+    public SampleCommand(Map<String, Object> ctx) {
+        name = (String) ctx.getOrDefault("name", "unknown");
+        hostOutput = (Consumer<String>) ctx.get("output");
     }
 
     /**
      * The standard command execution method,
      * with a <String> (String[]) signature
      */
-    public String execute(String[] pArgs) {
+    public String execute(String[] args) {
 
-        for (String arg : pArgs) {
+        for (String arg : args) {
             if (arg.equalsIgnoreCase("-h")) {
                 echo(String.join("\n", "\nCommand Help:",
                         "Sample command extension that echos given arguments if any."));
@@ -41,8 +41,8 @@ public class SampleCommand {
 
         echo(String.format("Start: runext [%s] [%s]", name, new Date()));
 
-        if (pArgs.length > 0) {
-            return "Echo args:" + "\n " + String.join("\n ", pArgs);
+        if (args.length > 0) {
+            return "Echo args:" + "\n " + String.join("\n ", args);
         } else {
             echo("<no args>");
         }
@@ -51,7 +51,7 @@ public class SampleCommand {
     }
 
     // a wrapper method for the host output consumer
-    private void echo(Object pVal) {
-        hostOutput.accept(pVal.toString());
+    private void echo(Object val) {
+        hostOutput.accept(val.toString());
     }
 }

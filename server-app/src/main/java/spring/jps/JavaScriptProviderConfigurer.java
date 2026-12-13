@@ -25,15 +25,15 @@ public class JavaScriptProviderConfigurer {
     public JavaScriptProvider initJavaScriptProvider(OperatingSystemInterface osIFace, AppConfig config) {
         Path appHome = config.getHomePath();
         JavaScriptProvider javaScript = null;
-        Path lScriptPath;
+        Path scriptPath;
         try {
             Tool.ensureSubDir(config.getWorkspaceRoot(), appHome);
-            lScriptPath = Tool.ensureSubDir(config.getScriptRoot(), appHome);
-            javaScript = new JavaScriptProvider(lScriptPath, config.getProperties());
+            scriptPath = Tool.ensureSubDir(config.getScriptRoot(), appHome);
+            javaScript = new JavaScriptProvider(scriptPath, config.getProperties());
             javaScript.setHostAppAdapter(
                     new JavaScriptAppAdapter(javaScript, osIFace, config, appHome));
             javaScript.initialize();
-            LOG.info("JPS JavaScript initialized with script root [{}]", lScriptPath);
+            LOG.info("JPS JavaScript initialized with script root [{}]", scriptPath);
         } catch (IOException e) {
             throw new UncheckedAppException("Error initializing JavaScriptProvider", e);
         }

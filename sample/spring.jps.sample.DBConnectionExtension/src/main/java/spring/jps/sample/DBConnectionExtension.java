@@ -33,8 +33,8 @@ public class DBConnectionExtension {
     protected Charset encoding;
     protected WebServiceProcessor<DbConnectionRequest, DbConnectionResponse> wsp;
 
-    public DBConnectionExtension(ExtensionInstanceContext pCtx) throws IOException {
-        this.ctx = pCtx;
+    public DBConnectionExtension(ExtensionInstanceContext ctx) throws IOException {
+        this.ctx = ctx;
         this.dataFile = Paths.get(ctx.getDataPath().toString(), "db-connections.json");
         this.jsonTool = ctx.getJsonTool();
         this.encoding = ctx.getEncoding();
@@ -51,8 +51,8 @@ public class DBConnectionExtension {
     /**
      */
     @WebServiceEndpoint(path = apiRoot + "get-db-connections")
-    public String getDbConnections(String pJsonRequest) {
-        return doProcessing(pJsonRequest, (request, response) -> {
+    public String getDbConnections(String jsonRequest) {
+        return doProcessing(jsonRequest, (request, response) -> {
 
             response.addAllConnections(connectionMap);
             return response.setStatusOk();
@@ -62,8 +62,8 @@ public class DBConnectionExtension {
     /**
      */
     @WebServiceEndpoint(path = apiRoot + "save-db-connections")
-    public String saveDbConnections(String pJsonRequest) {
-        return doProcessing(pJsonRequest, (request, response) -> {
+    public String saveDbConnections(String jsonRequest) {
+        return doProcessing(jsonRequest, (request, response) -> {
 
             for (DbConnectionDef def : request.getConnections()) {
                 connectionMap.put(def.getName(), def);
@@ -76,8 +76,8 @@ public class DBConnectionExtension {
     /**
      */
     @WebServiceEndpoint(path = apiRoot + "delete-db-connections")
-    public String deleteDbConnections(String pJsonRequest) {
-        return doProcessing(pJsonRequest, (request, response) -> {
+    public String deleteDbConnections(String jsonRequest) {
+        return doProcessing(jsonRequest, (request, response) -> {
 
             for (DbConnectionDef def : request.getConnections()) {
                 connectionMap.remove(def.getName());
@@ -101,7 +101,7 @@ public class DBConnectionExtension {
      */
     protected void loadConnections() throws IOException {
         connectionMap = new LinkedHashMap<>();
-        DbConnectionDef[] data = new DbConnectionDef[] {};
+        DbConnectionDef[] data;
 
         if (Files.exists(dataFile)) {
             String jsonStr = new String(Files.readAllBytes(dataFile), encoding);
@@ -118,29 +118,25 @@ public class DBConnectionExtension {
     /**
      */
     protected void saveConnections() throws IOException {
-        try {
-            Files.writeString(dataFile, jsonTool.toPrettyString(connectionMap.values()), encoding,
-                    StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
-        } catch (Throwable t) {
-            throw new IOException(String.format("Could not save connections [%s]", t.getClass().getSimpleName()), t);
-        }
+        Files.writeString(dataFile, jsonTool.toPrettyString(connectionMap.values()), encoding,
+                StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
     }
 
     /**
      */
     protected void createDemoData() {
-        List<DbConnectionDef> lDefList = new ArrayList<>();
-        lDefList.add(new DbConnectionDef()
+        List<DbConnectionDef> defList = new ArrayList<>();
+        defList.add(new DbConnectionDef()
                 .setName("Oracle Test-Server")
                 .setType("oracle")
                 .setUrl("jdbc:oracle:thin:@TS-ORA:1521/XEPDB1")
                 .setUser("admin"));
-        lDefList.add(new DbConnectionDef()
+        defList.add(new DbConnectionDef()
                 .setName("MySQL Development-Server")
                 .setType("mysql")
                 .setUrl("jdbc:mysql://DS-MSQL:3306/DVLPDB3")
                 .setUser("devel"));
-        for (DbConnectionDef def : lDefList) {
+        for (DbConnectionDef def : defList) {
             connectionMap.put(def.getName(), def);
         }
     }
@@ -175,18 +171,18 @@ public class DBConnectionExtension {
             return setStatus(StatusOk);
         }
 
-        public DbConnectionResponse setStatusError(String pErrorMsg) {
-            error = pErrorMsg;
+        public DbConnectionResponse setStatusError(String errorMsg) {
+            this.error = errorMsg;
             return setStatus(StatusError);
         }
 
-        public DbConnectionResponse addConnection(DbConnectionDef pDef) {
-            connections.add(pDef);
+        public DbConnectionResponse addConnection(DbConnectionDef def) {
+            this.connections.add(def);
             return this;
         }
 
-        public DbConnectionResponse addAllConnections(Map<String, DbConnectionDef> pConnections) {
-            connections.addAll(pConnections.values());
+        public DbConnectionResponse addAllConnections(Map<String, DbConnectionDef> connections) {
+            this.connections.addAll(connections.values());
             return this;
         }
 

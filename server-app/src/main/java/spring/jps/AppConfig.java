@@ -14,8 +14,8 @@ import java.util.Set;
  */
 public class AppConfig {
 
-    public static String[] ListEntryToArray(String pEntry, String pDelim) {
-        return Arrays.stream(pEntry.trim().split(pDelim)).map(String::trim).toArray(String[]::new);
+    public static String[] ListEntryToArray(String entry, String delim) {
+        return Arrays.stream(entry.trim().split(delim)).map(String::trim).toArray(String[]::new);
     }
 
     // CONFIG DEFAULT folder names under the home directory
@@ -30,10 +30,10 @@ public class AppConfig {
     private static final String EXTENSION_AUTOLOAD_FILE = "extensions-auto-load.json";
     private static final String WORKSPACE_ROOT = "workspace";
 
-    protected static String getDefaultConfig(String pAppName) {
+    protected static String getDefaultConfig(String appName) {
         return String.join("\n",
                 "##",
-                "## " + pAppName + " Config Properties",
+                "## " + appName + " Config Properties",
                 "##", "", DEFAULT_CONFIG);
     }
 
@@ -69,8 +69,8 @@ public class AppConfig {
     protected Properties buildProps = new Properties();
     protected Path appHome = null;
 
-    AppConfig(InputStream pPropsIn) throws IOException {
-        props.load(pPropsIn);
+    AppConfig(InputStream propsIn) throws IOException {
+        props.load(propsIn);
     }
 
     public String getAppName() {
@@ -92,9 +92,9 @@ public class AppConfig {
         return buildProps;
     }
 
-    public void searchDynamicOption(String pKey, String pDefault) {
+    public void searchDynamicOption(String key, String defaultValue) {
         // overwriting: if -D present -> use it or leave current
-        props.put(pKey, System.getProperty(pKey, props.getProperty(pKey, pDefault)));
+        props.put(key, System.getProperty(key, props.getProperty(key, defaultValue)));
     }
 
     public int getJPSCommandWorkerPoolSize() {

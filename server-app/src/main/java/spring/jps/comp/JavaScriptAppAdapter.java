@@ -32,13 +32,13 @@ public class JavaScriptAppAdapter implements JavaScriptHostAppAdapter {
 
     /**
      */
-    public JavaScriptAppAdapter(JavaScriptProvider pJavaScript, OperatingSystemInterface pOsIface, AppConfig pAppConfig,
-            Path pAppHome) {
-        javaScript = pJavaScript;
+    public JavaScriptAppAdapter(JavaScriptProvider javaScript, OperatingSystemInterface osIFace, AppConfig appConfig,
+            Path appHome) {
+        this.javaScript = javaScript;
 
-        appHome = pAppHome;
-        appConfig = pAppConfig;
-        osIFace = pOsIface;
+        this.appHome = appHome;
+        this.appConfig = appConfig;
+        this.osIFace = osIFace;
     }
 
     /*******************************************************************************
@@ -49,8 +49,8 @@ public class JavaScriptAppAdapter implements JavaScriptHostAppAdapter {
      * Create HostApp instances to be injected in the JavaScript evaluation context.
      */
     @Override
-    public JavaScriptHostApp newHostApp(JSCallContext pCallCtx) {
-        return new HostApp(pCallCtx);
+    public JavaScriptHostApp newHostApp(JSCallContext callCtx) {
+        return new HostApp(callCtx);
     }
 
     /*******************************************************************************
@@ -65,8 +65,8 @@ public class JavaScriptAppAdapter implements JavaScriptHostAppAdapter {
     protected class HostApp implements JavaScriptHostApp {
         protected JSCallContext callCtx;
 
-        protected HostApp(JSCallContext pCallCtx) {
-            callCtx = pCallCtx;
+        protected HostApp(JSCallContext callCtx) {
+            this.callCtx = callCtx;
         }
 
         @Override
@@ -84,31 +84,31 @@ public class JavaScriptAppAdapter implements JavaScriptHostAppAdapter {
         /**
          */
         @Override
-        public void echo(String pText) {
+        public void echo(String text) {
             if (callCtx.getOutputConsumer() != null) {
-                callCtx.getOutputConsumer().accept(pText);
+                callCtx.getOutputConsumer().accept(text);
             }
         }
 
         /**
          */
         @Override
-        public String path(String pPath, String... pParts) {
-            return Paths.get(pPath, pParts).toString();
+        public String path(String path, String... parts) {
+            return Paths.get(path, parts).toString();
         }
 
         /**
          */
         @Override
-        public String homePath(String... pParts) {
-            return Paths.get(appHome.toString(), pParts).toString();
+        public String homePath(String... parts) {
+            return Paths.get(appHome.toString(), parts).toString();
         }
 
         /**
          */
         @Override
-        public String workspacePath(String... pParts) {
-            return Paths.get(homePath(appConfig.getWorkspaceRoot()), pParts).toString();
+        public String workspacePath(String... parts) {
+            return Paths.get(homePath(appConfig.getWorkspaceRoot()), parts).toString();
         }
 
         /**
@@ -116,35 +116,35 @@ public class JavaScriptAppAdapter implements JavaScriptHostAppAdapter {
          * This method implements the host app specific interface to shell processes.
          * It is ONLY called from inside a JS-Script.
          * 
-         * The pScriptOutputConsumer is a JS script call back method 
+         * The ScriptOutputConsumer is a JS script call back method 
          * to directly forward shell output back to the calling script.
          * 
          * The callCtx also provides a outputConsumer
          * to forward the shell output to the java caller of the script.
          * 
-         * The method itself returns output ONLY - if NO pScriptOutputConsumer is defined.
+         * The method itself returns output ONLY - if NO ScriptOutputConsumer is defined.
          * </pre>
          */
         @Override
-        public List<String> shellCmd(String pCmdLine, String pWorkingDir, Consumer<String> pScriptOutputConsumer) {
+        public List<String> shellCmd(String cmdLine, String workingDir, Consumer<String> scriptOutputConsumer) {
 
-            String[] lCmdParts = HelperTool.Instance.rebuildQuotedWhitespaceStrings(pCmdLine.split(" "));
+            String[] cmdParts = HelperTool.Instance.rebuildQuotedWhitespaceStrings(cmdLine.split(" "));
 
-            List<String> lResult = new ArrayList<>();
-            Consumer<String> lResultConsumer = lResult::add;
+            List<String> result = new ArrayList<>();
+            Consumer<String> resultConsumer = result::add;
 
-            osIFace.fnc().shellCmd(lCmdParts, pWorkingDir, false, output -> {
-                if (pScriptOutputConsumer != null) {
-                    pScriptOutputConsumer.accept(output);
+            osIFace.fnc().shellCmd(cmdParts, workingDir, false, output -> {
+                if (scriptOutputConsumer != null) {
+                    scriptOutputConsumer.accept(output);
                 } else {
-                    lResultConsumer.accept(output);
+                    resultConsumer.accept(output);
                 }
 
                 if (callCtx.getOutputConsumer() != null) {
                     callCtx.getOutputConsumer().accept(output);
                 }
             });
-            return lResult;
+            return result;
         }
     }
 
@@ -154,9 +154,9 @@ public class JavaScriptAppAdapter implements JavaScriptHostAppAdapter {
 
     /**
      */
-    protected String runScript(String pFileName, String... pArgs) {
-        Object lResult = javaScript.run(pFileName, pArgs);
-        return lResult != null ? lResult.toString() : "";
+    protected String runScript(String fileName, String... args) {
+        Object result = javaScript.run(fileName, args);
+        return result != null ? result.toString() : "";
     }
 
     /*******************************************************************************
@@ -166,12 +166,12 @@ public class JavaScriptAppAdapter implements JavaScriptHostAppAdapter {
     public static class UncheckedJavaScriptHostException extends RuntimeException {
         private static final long serialVersionUID = 1L;
 
-        public UncheckedJavaScriptHostException(String pMsg) {
-            super(pMsg);
+        public UncheckedJavaScriptHostException(String msg) {
+            super(msg);
         }
 
-        public UncheckedJavaScriptHostException(String pMsg, Exception pCause) {
-            super(pMsg, pCause);
+        public UncheckedJavaScriptHostException(String msg, Exception cause) {
+            super(msg, cause);
         }
     }
 

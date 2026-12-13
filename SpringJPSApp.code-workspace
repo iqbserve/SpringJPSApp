@@ -33,7 +33,7 @@
 			{
 				"type": "java",
 				"name": "SpringJPSApp",
-				"projectName": "spring.jps.PersonalServerApp",
+				"projectName": "spring-JPSApp",
 				"request": "launch",
 				"console": "internalConsole",
 				"cwd": "./server-app",

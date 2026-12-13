@@ -12,7 +12,7 @@
 	</parent>
 
 	<groupId>spring.jps</groupId>
-	<artifactId>spring.jps.PersonalServerApp</artifactId>
+	<artifactId>spring-JPSApp</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
 
 	<name>Spring JPS App</name>

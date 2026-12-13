@@ -18,40 +18,40 @@ public class ExprString {
     protected static Pattern ExprPattern = Pattern.compile("\\$\\{\\s*([^\\s}]+)\\s*\\}");
 
     protected Map<String, String> values = null;
-    protected ValueProvider provider = (String pKey, Object pCtx) -> "unknown";
+    protected ValueProvider provider = (String key, Object ctx) -> "unknown";
 
     /**
      */
-    public static String applyValues(String pTemplate, ValueProvider pProvider) {
-        return applyValues(pTemplate, pProvider, null);
+    public static String applyValues(String template, ValueProvider provider) {
+        return applyValues(template, provider, null);
     }
 
     /**
      */
-    public static String applyValues(String pTemplate, ValueProvider pProvider, Object pCtx) {
-        StringBuilder lResult = new StringBuilder();
-        String lPart = "";
-        String lName = "";
-        String lValue = "";
-        Matcher lMatcher = ExprPattern.matcher(pTemplate);
+    public static String applyValues(String template, ValueProvider provider, Object ctx) {
+        StringBuilder result = new StringBuilder();
+        String part = "";
+        String name = "";
+        String value = "";
+        Matcher matcher = ExprPattern.matcher(template);
 
-        int lCurrentPos = 0;
-        while (lMatcher.find()) {
-            lPart = pTemplate.substring(lCurrentPos, lMatcher.start());
-            lName = lMatcher.group().replace(PatternStart, "").replace(PatternEnd, "").trim();
-            if (lName.contains(" ")) {
+        int currentPos = 0;
+        while (matcher.find()) {
+            part = template.substring(currentPos, matcher.start());
+            name = matcher.group().replace(PatternStart, "").replace(PatternEnd, "").trim();
+            if (name.contains(" ")) {
                 throw new UncheckedExprStringException(
-                        String.format("ExprString contains whitespace(s) [%s]", lName));
+                        String.format("ExprString contains whitespace(s) [%s]", name));
             }
-            lValue = pProvider.getValueFor(lName, pCtx);
-            lResult.append(lPart).append(lValue);
-            lCurrentPos = lMatcher.end();
+            value = provider.getValueFor(name, ctx);
+            result.append(part).append(value);
+            currentPos = matcher.end();
         }
-        if (lCurrentPos < pTemplate.length()) {
-            lPart = pTemplate.substring(lCurrentPos, pTemplate.length());
-            lResult.append(lPart);
+        if (currentPos < template.length()) {
+            part = template.substring(currentPos, template.length());
+            result.append(part);
         }
-        return lResult.toString();
+        return result.toString();
     }
 
     /**
@@ -61,21 +61,21 @@ public class ExprString {
 
     /**
      */
-    public ExprString(ValueProvider pProvider) {
-        provider = pProvider;
+    public ExprString(ValueProvider provider) {
+        this.provider = provider;
     }
 
     /**
      */
-    public ExprString(Map<String, String> pMap) {
-        values = pMap;
-        provider = (String pKey, Object pCtx) -> values.getOrDefault(pKey, "");
+    public ExprString(Map<String, String> map) {
+        this.values = map;
+        this.provider = (String key, Object ctx) -> values.getOrDefault(key, "");
     }
 
     /**
      */
-    public ExprString put(String pKey, String pVal) {
-        values.put(pKey, pVal);
+    public ExprString put(String key, String val) {
+        values.put(key, val);
         return this;
     }
 
@@ -90,21 +90,21 @@ public class ExprString {
 
     /**
      */
-    public String applyTo(String pTemplate) {
-        return applyTo(pTemplate, null);
+    public String applyTo(String template) {
+        return applyTo(template, null);
     }
 
     /**
      */
-    public String applyTo(String pTemplate, Object pCtx) {
-        return applyValues(pTemplate, this.provider, pCtx);
+    public String applyTo(String template, Object ctx) {
+        return applyValues(template, this.provider, ctx);
     }
 
     /**
      * The Value Provider provides the values for the expression substitution.
      */
     public static interface ValueProvider {
-        String getValueFor(String pKey, Object pCtx);
+        String getValueFor(String key, Object ctx);
     }
 
     /**
@@ -112,8 +112,8 @@ public class ExprString {
     public static class UncheckedExprStringException extends RuntimeException {
         private static final long serialVersionUID = 1L;
 
-        public UncheckedExprStringException(String pMsg) {
-            super(pMsg);
+        public UncheckedExprStringException(String msg) {
+            super(msg);
         }
     }
 }

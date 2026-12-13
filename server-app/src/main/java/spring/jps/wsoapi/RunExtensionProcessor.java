@@ -23,8 +23,8 @@ public class RunExtensionProcessor implements WsoMessageProcessor {
 
     private final Optional<ExtensionHandler> extensionHandler;
 
-    public RunExtensionProcessor(Optional<ExtensionHandler> pExtensionHandler) {
-        this.extensionHandler = pExtensionHandler;
+    public RunExtensionProcessor(Optional<ExtensionHandler> extensionHandler) {
+        this.extensionHandler = extensionHandler;
     }
 
     @Override
@@ -39,12 +39,12 @@ public class RunExtensionProcessor implements WsoMessageProcessor {
             if (extensionHandler.isPresent()) {
                 try {
                     WsoCommonMessage outputMsg = new WsoCommonMessage(request.getReference());
-                    ExtensionCallContext lExtCallCtx = new ExtensionCallContext((String output) -> {
+                    ExtensionCallContext extCallCtx = new ExtensionCallContext((String output) -> {
                         outputMsg.setBodydata(output);
                         context.sendMessage(outputMsg);
                     });
 
-                    String returnValue = extensionHandler.get().run(lExtCallCtx,
+                    String returnValue = extensionHandler.get().run(extCallCtx,
                             request.getFunctionModule(),
                             (Object[]) Tool.parseArgsFrom(request.getArgsSrc(), request.getAttachments()));
 

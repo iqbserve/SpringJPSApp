@@ -6,11 +6,11 @@ package spring.jps.wsoapi.base;
 public class UncheckedWsoException extends RuntimeException {
     private static final long serialVersionUID = 1L;
 
-    public UncheckedWsoException(String pMsg, Throwable pCause) {
-        super(pMsg, pCause);
+    public UncheckedWsoException(String msg, Throwable cause) {
+        super(msg, cause);
     }
 
-    public UncheckedWsoException(String pMsg) {
-        super(pMsg);
+    public UncheckedWsoException(String msg) {
+        super(msg);
     }
 }

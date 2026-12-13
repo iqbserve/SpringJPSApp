@@ -49,10 +49,10 @@ public class JsonTool {
     /**
      * Prettify a JSON string for better readability.
      */
-    public String prettify(String pJsonInput) {
+    public String prettify(String jsonInput) {
         try {
-            Object lJsonObj = jsonMapper.readValue(pJsonInput, Object.class);
-            return jsonMapper.writerWithDefaultPrettyPrinter().writeValueAsString(lJsonObj);
+            Object jsonObj = jsonMapper.readValue(jsonInput, Object.class);
+            return jsonMapper.writerWithDefaultPrettyPrinter().writeValueAsString(jsonObj);
         } catch (Exception e) {
             throw new UncheckedJsonException("Failed to prettify JSON", e);
         }
@@ -63,12 +63,12 @@ public class JsonTool {
     public static class UncheckedJsonException extends RuntimeException {
         private static final long serialVersionUID = 1L;
 
-        public UncheckedJsonException(String pMsg, Throwable pCause) {
-            super(pMsg, pCause);
+        public UncheckedJsonException(String msg, Throwable cause) {
+            super(msg, cause);
         }
 
-        public UncheckedJsonException(String pMsg) {
-            super(pMsg);
+        public UncheckedJsonException(String msg) {
+            super(msg);
         }
     }
 

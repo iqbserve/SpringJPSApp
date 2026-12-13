@@ -37,8 +37,8 @@ public class HelperTool {
 
     protected static Charset StandardEncoding = StandardCharsets.UTF_8;
 
-    protected static void setEncoding(Charset pEncoding) {
-        StandardEncoding = pEncoding;
+    protected static void setEncoding(Charset encoding) {
+        StandardEncoding = encoding;
     }
 
     private static final Logger LOG = LoggerFactory.getLogger(HelperTool.class);
@@ -57,13 +57,13 @@ public class HelperTool {
 
     /**
      */
-    public Path ensureSubDir(String pName, Path pRoot) throws IOException {
-        Path lPath = Paths.get(pRoot.toString(), pName);
-        if (!Files.exists(lPath)) {
-            Files.createDirectories(lPath);
-            LOG.info("Directories created [{}]", lPath);
+    public Path ensureSubDir(String name, Path root) throws IOException {
+        Path path = Paths.get(root.toString(), name);
+        if (!Files.exists(path)) {
+            Files.createDirectories(path);
+            LOG.info("Directories created [{}]", path);
         }
-        return lPath;
+        return path;
     }
 
     /**
@@ -107,29 +107,29 @@ public class HelperTool {
 
     /**
      */
-    public String[] rebuildQuotedWhitespaceStrings(String[] pToken) {// NOSONAR
+    public String[] rebuildQuotedWhitespaceStrings(String[] token) {// NOSONAR
         List<String> newToken = new ArrayList<>();
-        StringBuilder lBuffer = new StringBuilder();
+        StringBuilder buffer = new StringBuilder();
         String tok = "";
         boolean inQuote = false;
 
-        for (int i = 0; i < pToken.length; i++) {
-            tok = pToken[i];
+        for (int i = 0; i < token.length; i++) {
+            tok = token[i];
 
             if (tok.trim().startsWith("\"") && tok.trim().endsWith("\"")) {
                 newToken.add(tok);
             } else {
                 if (!inQuote && tok.contains("\"")) {
                     inQuote = true;
-                    lBuffer = new StringBuilder(tok);
+                    buffer = new StringBuilder(tok);
                     continue;
                 }
                 if (inQuote && tok.contains("\"")) {
                     inQuote = false;
-                    lBuffer.append(" ").append(tok);
-                    newToken.add(lBuffer.toString());
+                    buffer.append(" ").append(tok);
+                    newToken.add(buffer.toString());
                 } else if (inQuote) {
-                    lBuffer.append(" ").append(tok);
+                    buffer.append(" ").append(tok);
                 } else {
                     newToken.add(tok);
                 }
@@ -145,9 +145,9 @@ public class HelperTool {
 
     /**
      */
-    public String[] parseCommandLine(String pText) {
-        pText = RegexWhiteSpaces.matcher(pText).replaceAll(" ");
-        pText = RegexNewLine.matcher(pText).replaceAll("").trim();
+    public String[] parseCommandLine(String text) {
+        text = RegexWhiteSpaces.matcher(text).replaceAll(" ");
+        text = RegexNewLine.matcher(text).replaceAll("").trim();
 
         List<String> args = new ArrayList<>();
         String startMark = CDATA_START;
@@ -157,29 +157,29 @@ public class HelperTool {
         int endOffset = endMark.length();
         String block;
         int srcStart = 0;
-        int start = pText.indexOf(startMark);
+        int start = text.indexOf(startMark);
         int end;
         String[] token;
 
         while (start > -1) {
             if (start > srcStart) {
-                block = pText.substring(srcStart, start);
+                block = text.substring(srcStart, start);
                 token = block.trim().split(" ");
                 args.addAll(Arrays.asList(rebuildQuotedWhitespaceStrings(token)));
             }
-            end = pText.indexOf(endMark, start);
+            end = text.indexOf(endMark, start);
             if (end > -1) {
-                block = pText.substring(start + startOffset, end);
+                block = text.substring(start + startOffset, end);
                 args.add(block);
             } else {
                 throw new UncheckedAppException("Missing block end mark [" + endMark + "] for [" + startMark + "]");
             }
             srcStart = end + endOffset;
-            start = pText.indexOf(startMark, srcStart);
+            start = text.indexOf(startMark, srcStart);
         }
 
-        if (srcStart < pText.length()) {
-            block = pText.substring(srcStart);
+        if (srcStart < text.length()) {
+            block = text.substring(srcStart);
             token = block.trim().split(" ");
             args.addAll(Arrays.asList(rebuildQuotedWhitespaceStrings(token)));
         }
@@ -190,16 +190,16 @@ public class HelperTool {
     /**
      * Parse arguments for JavaScript and Extension execution.
      */
-    public String[] parseArgsFrom(String pArgsSrc, Map<String, String> pMsgData) {
-        String[] lArgs = parseCommandLine(pArgsSrc);
+    public String[] parseArgsFrom(String argsSrc, Map<String, String> msgData) {
+        String[] args = parseCommandLine(argsSrc);
 
         // create an ExprString value provider
-        ValueProvider lProvider = (String pKey, Object pCtx) -> {
-            String value = pMsgData.getOrDefault(pKey, "");
+        ValueProvider provider = (String key, Object ctx) -> {
+            String value = msgData.getOrDefault(key, "");
             // also accept indices
-            if (value.isEmpty() && Character.isDigit(pKey.trim().charAt(0))) {
-                int idx = Integer.parseInt(pKey.trim().substring(0, 1)) - 1;
-                String[] data = pMsgData.values().toArray(new String[] {});
+            if (value.isEmpty() && Character.isDigit(key.trim().charAt(0))) {
+                int idx = Integer.parseInt(key.trim().substring(0, 1)) - 1;
+                String[] data = msgData.values().toArray(new String[] {});
                 if (idx >= 0 && idx < data.length) {
                     value = data[idx];
                 }
@@ -208,27 +208,27 @@ public class HelperTool {
         };
 
         // replace ${name} expressions with data from the message e.g. file content
-        for (int i = 0; i < lArgs.length; i++) {
-            lArgs[i] = ExprString.applyValues(lArgs[i], lProvider);
+        for (int i = 0; i < args.length; i++) {
+            args[i] = ExprString.applyValues(args[i], provider);
         }
-        return lArgs;
+        return args;
     }
 
     /**
      */
-    public String resolvePlaceholder(String pText, Properties pValues) {
-        return ExprString.applyValues(pText, (String pKey, Object pCtx) -> pValues.getProperty(pKey, ""));
+    public String resolvePlaceholder(String text, Properties values) {
+        return ExprString.applyValues(text, (String key, Object ctx) -> values.getProperty(key, ""));
     }
 
     /**
      */
-    public void createFileURL(Path pFile, List<URL> pUrls, Object pInfo, List<String> pErrors)
+    public void createFileURL(Path file, List<URL> urls, Object info, List<String> errors)
             throws MalformedURLException {
 
-        if (Files.exists(pFile)) {
-            pUrls.add(pFile.toUri().toURL());
+        if (Files.exists(file)) {
+            urls.add(file.toUri().toURL());
         } else {
-            pErrors.add(String.format("File does NOT exist [%s] [%s]", pFile, pInfo));
+            errors.add(String.format("File does NOT exist [%s] [%s]", file, info));
         }
     }
 

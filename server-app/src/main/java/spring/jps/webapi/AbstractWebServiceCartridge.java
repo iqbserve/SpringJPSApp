@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 
 import spring.jps.webapi.WebServiceRegistry.UncheckedWebServiceException;
 
-abstract public class AbstractWebServiceCartridge {
+public abstract class AbstractWebServiceCartridge {
 
     private Method serviceInvokationMethod;
 
@@ -52,7 +52,7 @@ abstract public class AbstractWebServiceCartridge {
         return serviceInvokationMethod;
     }
 
-    abstract protected Class<?>[] getArgumentTypes();
+    protected abstract Class<?>[] getArgumentTypes();
 
-    abstract public Object invoke(Object... pArgs) throws Exception;
+    public abstract Object invoke(Object... args) throws Exception;
 }

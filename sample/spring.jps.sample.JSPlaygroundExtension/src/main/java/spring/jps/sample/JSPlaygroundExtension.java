@@ -23,9 +23,9 @@ public class JSPlaygroundExtension {
 
     protected Map<String, PlaygroundRequest> contentBuffer = new HashMap<>();
 
-    public JSPlaygroundExtension(ExtensionInstanceContext pCtx) throws IOException {
-        this.ctx = pCtx;
-        this.wsp = new WebServiceProcessor<>(pCtx.getJsonTool(),
+    public JSPlaygroundExtension(ExtensionInstanceContext ctx) throws IOException {
+        this.ctx = ctx;
+        this.wsp = new WebServiceProcessor<>(ctx.getJsonTool(),
                 PlaygroundRequest.class,
                 PlaygroundResponse::new,
                 PlaygroundResponse::setStatusError);
@@ -37,8 +37,8 @@ public class JSPlaygroundExtension {
     /**
      */
     @WebServiceEndpoint(path = apiRoot + "upload-playground-content")
-    public String uploadPlaygroundScript(String pJsonRequest) {
-        return wsp.doProcessing(pJsonRequest, (request, response) -> {
+    public String uploadPlaygroundScript(String jsonRequest) {
+        return wsp.doProcessing(jsonRequest, (request, response) -> {
 
             contentBuffer.put(request.getContentId(), request);
             return response.setStatusOk();
@@ -47,11 +47,11 @@ public class JSPlaygroundExtension {
 
     @WebContentProducerEndpoint(path = "/vres/playground/playground-run-code.mjs", contentType = "text/javascript", cache = false)
     public String getBufferedScript(Map<String, String> params) {
-        PlaygroundRequest reqest = contentBuffer.remove(params.get("id"));
+        PlaygroundRequest request = contentBuffer.remove(params.get("id"));
         String script = "";
 
-        if (reqest != null) {
-            script = reqest.getContent().get("mjs");
+        if (request != null) {
+            script = request.getContent().get("mjs");
         }
 
         return script;
@@ -104,8 +104,8 @@ public class JSPlaygroundExtension {
             return setStatus(StatusOk);
         }
 
-        public PlaygroundResponse setStatusError(String pErrorMsg) {
-            error = pErrorMsg;
+        public PlaygroundResponse setStatusError(String errorMsg) {
+            this.error = errorMsg;
             return setStatus(StatusError);
         }
     }

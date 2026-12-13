@@ -47,15 +47,15 @@ public class JavaScriptProvider {
 
     /**
      */
-    public JavaScriptProvider(Path pSourcePathBase, Properties pConfigProps) {
-        sourcePathBase = pSourcePathBase;
-        config.getProperties().putAll(pConfigProps);
+    public JavaScriptProvider(Path sourcePathBase, Properties configProps) {
+        this.sourcePathBase = sourcePathBase;
+        this.config.getProperties().putAll(configProps);
     }
 
     /**
      */
-    public void setHostAppAdapter(JavaScriptHostAppAdapter pHostAdapter) {
-        hostAdapter = pHostAdapter;
+    public void setHostAppAdapter(JavaScriptHostAppAdapter hostAdapter) {
+        this.hostAdapter = hostAdapter;
     }
 
     /**
@@ -79,55 +79,55 @@ public class JavaScriptProvider {
 
     /**
      */
-    public boolean sourceExists(String pSource) {
-        return Files.exists(getSourcePath(pSource));
+    public boolean sourceExists(String source) {
+        return Files.exists(getSourcePath(source));
     }
 
     /**
      */
-    public Path getSourcePath(String pSource) {
-        return Paths.get(sourcePathBase.toString(), pSource);
+    public Path getSourcePath(String source) {
+        return Paths.get(sourcePathBase.toString(), source);
     }
 
     /**
      */
-    public JsValue runWith(Consumer<String> pOutput, String pFileName, String... pArgsMember) {
-        JSCallContext lCallCtx = new JSCallContext(pOutput);
-        run(lCallCtx, pFileName, pArgsMember);
-        return lCallCtx.getResult();
+    public JsValue runWith(Consumer<String> output, String fileName, String... argsMember) {
+        JSCallContext callCtx = new JSCallContext(output);
+        run(callCtx, fileName, argsMember);
+        return callCtx.getResult();
     }
 
     /**
      */
-    public JsValue run(String pFileName, String... pArgsMember) {
-        JSCallContext lCallCtx = new JSCallContext();
-        run(lCallCtx, pFileName, pArgsMember);
-        return lCallCtx.getResult();
+    public JsValue run(String fileName, String... argsMember) {
+        JSCallContext callCtx = new JSCallContext();
+        run(callCtx, fileName, argsMember);
+        return callCtx.getResult();
     }
 
     /**
      */
-    public void run(JSCallContext pCallCtx, String pFileName, String... pArgsMember) {
+    public void run(JSCallContext callCtx, String fileName, String... argsMember) {
 
-        Source lSrc;
-        Value lBindings;
-        Value lValue;
-        JsValue lResultValue;
+        Source src;
+        Value bindings;
+        Value value;
+        JsValue resultValue;
 
         // every script execution
         // has its own CallCtx/HostApp instance
-        JavaScriptHostApp lHostApp = hostAdapter.newHostApp(pCallCtx);
+        JavaScriptHostApp hostApp = hostAdapter.newHostApp(callCtx);
 
-        try (Context lJsCtx = newContext()) {
-            lJsCtx.getBindings(JSID).putMember(JSHostAppId, lHostApp);
+        try (Context jsCtx = newContext()) {
+            jsCtx.getBindings(JSID).putMember(JSHostAppId, hostApp);
 
-            lSrc = getSourceFile(pFileName);
-            lBindings = lJsCtx.getBindings(JSID);
-            lBindings.putMember("args", pArgsMember);
+            src = getSourceFile(fileName);
+            bindings = jsCtx.getBindings(JSID);
+            bindings.putMember("args", argsMember);
 
-            lValue = lJsCtx.eval(lSrc);
-            lResultValue = new JsValue(lValue);
-            pCallCtx.setResult(lResultValue);
+            value = jsCtx.eval(src);
+            resultValue = new JsValue(value);
+            callCtx.setResult(resultValue);
         }
     }
 
@@ -146,13 +146,13 @@ public class JavaScriptProvider {
 
     /**
      */
-    protected Source getSourceFile(String pName) {
-        Path lSrcPath = Paths.get(sourcePathBase.toString(), pName);
+    protected Source getSourceFile(String name) {
+        Path srcPath = Paths.get(sourcePathBase.toString(), name);
         try {
-            return Source.newBuilder(JSID, lSrcPath.toFile()).build();
+            return Source.newBuilder(JSID, srcPath.toFile()).build();
         } catch (IOException e) {
             throw new UncheckedJavaScriptException(
-                    String.format("Could not load source file [%s]", lSrcPath), e);
+                    String.format("Could not load source file [%s]", srcPath), e);
         }
     }
 
@@ -165,27 +165,27 @@ public class JavaScriptProvider {
     public class EngineOptions {
         /**
          */
-        protected String setOption(String pName, String pVal) {
-            if (pVal != null && !pVal.isEmpty()) {
-                System.setProperty(pName, pVal);
+        protected String setOption(String name, String value) {
+            if (value != null && !value.isEmpty()) {
+                System.setProperty(name, value);
             }
-            return pName + "=" + System.getProperty(pName);
+            return name + "=" + System.getProperty(name);
         }
 
-        public String setInspectSuspend(String pVal) {
-            return setOption(Config.GRAAL_INSPECT_SUSPEND, pVal);
+        public String setInspectSuspend(String value) {
+            return setOption(Config.GRAAL_INSPECT_SUSPEND, value);
         }
 
-        public String setWarnInterpreter(String pVal) {
-            return setOption(Config.GRAAL_WARN_INTERPRETER, pVal);
+        public String setWarnInterpreter(String value) {
+            return setOption(Config.GRAAL_WARN_INTERPRETER, value);
         }
 
-        public String setInspect(String pVal) {
-            return setOption(Config.GRAAL_INSPECT, pVal);
+        public String setInspect(String value) {
+            return setOption(Config.GRAAL_INSPECT, value);
         }
 
-        public String setInspectPath(String pVal) {
-            return setOption(Config.GRAAL_INSPECT_PATH, pVal);
+        public String setInspectPath(String value) {
+            return setOption(Config.GRAAL_INSPECT_PATH, value);
         }
     }
 
@@ -205,8 +205,8 @@ public class JavaScriptProvider {
         protected JsValue() {
         }
 
-        public JsValue(Value pValue) {
-            engineValue = pValue;
+        public JsValue(Value value) {
+            engineValue = value;
             resolve();
         }
 
@@ -251,7 +251,7 @@ public class JavaScriptProvider {
         public default void initialize() {
         }
 
-        public JavaScriptHostApp newHostApp(JSCallContext pCallCtx);
+        public JavaScriptHostApp newHostApp(JSCallContext callCtx);
     }
 
     /**
@@ -274,23 +274,23 @@ public class JavaScriptProvider {
 
         /**
          */
-        public void echo(String pText);
+        public void echo(String text);
 
         /**
          */
-        public String path(String pPath, String... pParts);
+        public String path(String path, String... parts);
 
         /**
          */
-        public String homePath(String... pParts);
+        public String homePath(String... parts);
 
         /**
          */
-        public String workspacePath(String... pParts);
+        public String workspacePath(String... parts);
 
         /**
          */
-        public List<String> shellCmd(String pCmdLine, String pWorkingDir, Consumer<String> pOutputConsumer);
+        public List<String> shellCmd(String cmdLine, String workingDir, Consumer<String> outputConsumer);
 
     }
 
@@ -388,8 +388,8 @@ public class JavaScriptProvider {
     public static class UncheckedJavaScriptException extends RuntimeException {
         private static final long serialVersionUID = 1L;
 
-        public UncheckedJavaScriptException(String pMsg, Exception pCause) {
-            super(pMsg, pCause);
+        public UncheckedJavaScriptException(String msg, Exception cause) {
+            super(msg, cause);
         }
     }
 

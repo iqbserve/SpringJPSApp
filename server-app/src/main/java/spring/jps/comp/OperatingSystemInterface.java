@@ -28,9 +28,9 @@ public class OperatingSystemInterface {
     protected static boolean Windows = true;
     protected static boolean Unix = false;
     static {
-        String lName = System.getProperty("os.name").toLowerCase();
-        Windows = lName.contains("win");
-        Unix = (lName.contains("nix") || lName.contains("nux") || lName.contains("aix"));
+        String name = System.getProperty("os.name").toLowerCase();
+        Windows = name.contains("win");
+        Unix = (name.contains("nix") || name.contains("nux") || name.contains("aix"));
     }
 
     protected OSFunctions osFunctions;
@@ -78,15 +78,15 @@ public class OperatingSystemInterface {
 
         /**
          */
-        public List<String> shellCmd(String[] pCmdParts, String pWorkingDir, boolean pInherit,
-                Consumer<String> pOutputConsumer);
+        public List<String> shellCmd(String[] cmdParts, String workingDir, boolean inherit,
+                Consumer<String> outputConsumer);
 
     }
 
     /**
      */
     public static interface OSIFaceSecurityController {
-        default boolean isPathAccessAlowed(String pPath) {
+        default boolean isPathAccessAlowed(String path) {
             return true;
         }
     }
@@ -99,15 +99,15 @@ public class OperatingSystemInterface {
         }
 
         @Override
-        public List<String> shellCmd(String[] pCmdParts, String pWorkingDir, boolean pInherit,
-                Consumer<String> pOutputConsumer) {
-            ShellProcess lSh = new ShellProcess()
-                    .setCommand(pCmdParts)
-                    .setWorkingDir(pWorkingDir)
-                    .setInherit(pInherit)
-                    .setOutputConsumer(pOutputConsumer);
-            lSh.start();
-            return lSh.getOutput();
+        public List<String> shellCmd(String[] cmdParts, String workingDir, boolean inherit,
+                Consumer<String> outputConsumer) {
+            ShellProcess process = new ShellProcess()
+                    .setCommand(cmdParts)
+                    .setWorkingDir(workingDir)
+                    .setInherit(inherit)
+                    .setOutputConsumer(outputConsumer);
+            process.start();
+            return process.getOutput();
         }
     }
 
@@ -116,7 +116,7 @@ public class OperatingSystemInterface {
     public static interface ShellProcessListener {
         /**
          */
-        void onShellClosed(String pId);
+        void onShellClosed(String id);
     }
 
     /**
@@ -136,48 +136,48 @@ public class OperatingSystemInterface {
         protected ShellProcess() {
         }
 
-        public ShellProcess(String pId) {
-            id = pId;
+        public ShellProcess(String id) {
+            this.id = id;
         }
 
         /**
          */
-        public ShellProcess setCommand(String[] pCmdParts) {
+        public ShellProcess setCommand(String[] cmdParts) {
             command = new ArrayList<>();
 
             if (Windows) {
                 command.add(0, "cmd");
                 command.add(1, "/c");
             }
-            command.addAll(Arrays.asList(pCmdParts));
+            command.addAll(Arrays.asList(cmdParts));
             return this;
         }
 
         /**
          */
-        public ShellProcess setWorkingDir(String pWorkingDir) {
-            workingDir = resolveWorkingDir(pWorkingDir);
+        public ShellProcess setWorkingDir(String workingDir) {
+            this.workingDir = resolveWorkingDir(workingDir);
             return this;
         }
 
         /**
          */
-        public ShellProcess setListener(ShellProcessListener pListener) {
-            this.listener = pListener;
+        public ShellProcess setListener(ShellProcessListener listener) {
+            this.listener = listener;
             return this;
         }
 
         /**
          */
-        public ShellProcess setOutputConsumer(Consumer<String> pConsumer) {
-            this.outputConsumer = pConsumer;
+        public ShellProcess setOutputConsumer(Consumer<String> outputConsumer) {
+            this.outputConsumer = outputConsumer;
             return this;
         }
 
         /**
          */
-        public ShellProcess setInherit(boolean pInherit) {
-            inherit = pInherit;
+        public ShellProcess setInherit(boolean inherit) {
+            this.inherit = inherit;
             return this;
         }
 
@@ -215,8 +215,8 @@ public class OperatingSystemInterface {
                 }
 
                 if (workingDir != null && !workingDir.isEmpty()) {
-                    Path lPath = Paths.get(workingDir);
-                    builder.directory(lPath.toFile());
+                    Path path = Paths.get(workingDir);
+                    builder.directory(path.toFile());
                 }
                 process = builder.start();
 
@@ -259,15 +259,15 @@ public class OperatingSystemInterface {
 
     /**
      */
-    protected String resolveWorkingDir(String pPath) {
-        if (pPath == null || pPath.isEmpty()) {
-            pPath = homePath.toString();
+    protected String resolveWorkingDir(String path) {
+        if (path == null || path.isEmpty()) {
+            path = homePath.toString();
         }
 
-        if (!securityCtrl.isPathAccessAlowed(pPath)) {
-            throw new UncheckedOSIFaceException(String.format("Path Access denied [%s]", pPath));
+        if (!securityCtrl.isPathAccessAlowed(path)) {
+            throw new UncheckedOSIFaceException(String.format("Path Access denied [%s]", path));
         }
-        return pPath;
+        return path;
     }
 
     /**
@@ -291,12 +291,12 @@ public class OperatingSystemInterface {
     public static class UncheckedOSIFaceException extends RuntimeException {
         private static final long serialVersionUID = 1L;
 
-        public UncheckedOSIFaceException(String pMsg) {
-            super(pMsg);
+        public UncheckedOSIFaceException(String message) {
+            super(message);
         }
 
-        public UncheckedOSIFaceException(String pMsg, Exception pCause) {
-            super(pMsg, pCause);
+        public UncheckedOSIFaceException(String message, Exception cause) {
+            super(message, cause);
         }
     }
 }

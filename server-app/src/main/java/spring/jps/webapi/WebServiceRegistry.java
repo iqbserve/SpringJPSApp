@@ -70,12 +70,12 @@ public class WebServiceRegistry {
     public static class UncheckedWebServiceException extends RuntimeException {
         private static final long serialVersionUID = 1L;
 
-        public UncheckedWebServiceException(String pMsg) {
-            super(pMsg);
+        public UncheckedWebServiceException(String msg) {
+            super(msg);
         }
 
-        public UncheckedWebServiceException(String pMsg, Throwable pCause) {
-            super(pMsg, pCause);
+        public UncheckedWebServiceException(String msg, Throwable cause) {
+            super(msg, cause);
         }
     }
 

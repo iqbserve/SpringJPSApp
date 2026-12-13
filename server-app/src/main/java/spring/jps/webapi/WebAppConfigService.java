@@ -50,9 +50,9 @@ public class WebAppConfigService {
     /**
      */
     @GetMapping("/service/get-wbapp-configuration")
-    public String getWbAppConfiguration(@RequestParam(name = "name", defaultValue = "demo") String pName)
+    public String getWbAppConfiguration(@RequestParam(name = "name", defaultValue = "demo") String name)
             throws IOException {
-        return getConfigContent(pName);
+        return getConfigContent(name);
     }
 
     /**
@@ -84,11 +84,11 @@ public class WebAppConfigService {
     /**
      */
     @SuppressWarnings({ "rawtypes", "unchecked" })
-    protected void enrichAppConfigWith(String pDataName, Properties pProps, Map pConfig) {
-        if (pConfig.containsKey(pDataName)) {
-            ((Map) pConfig.get(pDataName)).putAll(pProps);
+    protected void enrichAppConfigWith(String dataName, Properties props, Map config) {
+        if (config.containsKey(dataName)) {
+            ((Map) config.get(dataName)).putAll(props);
         } else {
-            pConfig.put(pDataName, pProps);
+            config.put(dataName, props);
         }
     }
 

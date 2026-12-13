@@ -1,9 +1,10 @@
 /* Authored by iqbserve.de */
 
-import type { JSObject, PropertiesObject } from "types/commons";
+import type { ExtendedProperties, SimpleProperties } from "types/commons";
 
 /* Types */
-type topic = { text: string, icon: string, items: { text: string, feature: string }[] };
+export type SBarItemDef = { text: string, feature: string };
+export type SBarTopicDef = { text: string, icon?: string, items: SBarItemDef[] };
 type workpanelItem = { text: string, icon: string, feature: string };
 
 /**
@@ -11,10 +12,11 @@ type workpanelItem = { text: string, icon: string, feature: string };
  */
 export class WbAppConfig {
 
-    #properties: JSObject = {};
-    #systemInfo: PropertiesObject = {};
-    #topicList: topic[] = [];
+    #properties: ExtendedProperties = {};
+    #systemInfo: SimpleProperties = {};
+    #topicList: SBarTopicDef[] = [];
     #workpanelItems: workpanelItem[] = [];
+    #topicIcons: SimpleProperties = {};
 
     constructor(json: string) {
         const config = JSON.parse(json);
@@ -40,4 +42,19 @@ export class WbAppConfig {
         return this.#systemInfo;
     }
 
+    getTopicIcon(topic : string) : string {
+        return this.#topicIcons[topic] || "";
+    }
+
+    setTopicIcon(topic: string, icon: string) {
+        this.#topicIcons[topic] = icon;
+    }
+
+    buildTopicList() {
+        this.#topicList.forEach(topic => {
+            if (!topic.icon || topic.icon === "") {
+                topic.icon = this.getTopicIcon(topic.text);
+            }
+        });
+    }
 }

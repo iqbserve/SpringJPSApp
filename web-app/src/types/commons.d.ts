@@ -1,15 +1,15 @@
 /* Authored by iqbserve.de */
 
-/**
- * JS object.
- */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type JSObject = Record<string, any>;
 
 /**
  * JS flat object with string values.
  */
-export type PropertiesObject = Record<string, string>;
+export type SimpleProperties = Record<string, string>;
+
+/**
+ * proof of concep
+ */
+export type ExtendedProperties = Record<string, string | number | boolean>;
 
 /**
  * Config object.
@@ -19,9 +19,7 @@ export type ConfigObject = Record<string, string | Array<ConfigObject>>;
 /**
  * JS class.
  */
-export type JSClass = {
-    new(...args: unknown[]): unknown;
-}
+export type Class<T = any> = new (...args: any[]) => T;
 
 /**
  * ES module.
@@ -34,11 +32,21 @@ export type ESModule = Record<"default", unknown>;
 export type FncArgs = Record<number, unknown>;
 
 /**
- * Dynamic function methods expect a callback receiving the result of the invocation.
+ * <pre>
+ * Dynamic function invocation method expect a callback function with a parameter
+ * that is the result of the dynamic function invocation.
+ * </pre>
  * @see LazyFunction
  */
 export interface DynamicFunction {
     invoke(cb: (retVal: unknown) => void): void;
+}
+
+/**
+ */
+export interface ValueComp {
+    getValue(): string;
+    setValue(val: string): void;
 }
 
 /**
@@ -57,10 +65,18 @@ export type UserProfile = {
 }
 
 /**
- * Dialog message.
+ * Sidebar item definition for extensions.
  */
-export type DialogMessage = {
-    title?: string;
-    message: string;
-    data?: string;
+export type ExtensionSBarItemDef = {
+    topic: string;
+    icon?: string;
+    item: string;
+    feature?: string;
+};
+
+/**
+ * Table cell element with custom value property for row/column identification.
+ */
+export interface TableCellElement extends HTMLTableCellElement {
+    value?: string;
 }

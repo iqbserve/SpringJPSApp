@@ -1,34 +1,37 @@
 /* Authored by iqbserve.de */
 
 import { Logger } from 'core/logging.mjs';
-import { checkUrlAvailable, BackendServerUrl, setDisplay, setVisibility, decodeRequestParameter } from 'core/tools.mjs';
-import { SplitBarHandler } from 'core/view-classes.mjs';
-import { UIBuilder, DefaultCompProps, onClicked } from 'core/uibuilder.mjs';
+import { LazyFunction, checkUrlAvailable, BackendServerUrl, decodeRequestParameter } from 'core/tools.mjs';
+import { CollapseViewsNtf, SplitBarHandler, ViewClosedNtf, ViewCollapsedNtf, ViewOpenedNtf } from 'core/view-classes.mjs';
 import { WorkbenchViewManager } from 'core/view-manager.mjs';
-import { WebSocketConnection, type WsoMessageListener } from 'core/websocket.mjs';
+import { WebSocketConnection, WsoConnectionNtf, type WsoMessageListener } from 'core/websocket.mjs';
 import { WsoCommonMessage } from 'app/core/data-classes.mjs';
 import { NotificationHandler, Notification, type NotificationListener } from 'core/notification.mjs';
-import { WbProperties } from 'config/wbapp-properties.mjs';
+import { WbProperties, Links } from 'config/wbapp-properties.mjs';
 import { WbAppConfig } from 'config/wbapp-config.mjs';
-import { callFeature } from 'app/wb-features.mjs';
+import { registerUIWebComponents, WbTitlebar, WbStatusline, WbSidebar, ActionIcon } from 'app/core/uicomponents.mjs';
+import { onClicked, setVisibility, setDisplay, dolem } from 'core/uitools.mjs';
+import { addFeature, callFeature, initExtensionFeatures } from 'app/wb-features.mjs';
+import * as WbAppConfigCustomizer from 'config/wbapp-config-customizer.mjs';
 import * as Webapi from 'app/core/webapi.mjs';
 import * as Icons from 'core/icons.mjs';
-import { registerUIWebComponents, WbTitlebar, WbStatusline, WbSidebar } from 'app/core/uicomponents.mjs';
 
 /* Types */
-import type { JSObject, JSClass, PropertiesObject, ESModule, UserProfile, DialogMessage } from 'types/commons';
+import type { Class, SimpleProperties, ESModule, UserProfile, ExtendedProperties } from 'types/commons';
+import { DlgMessage } from "./core/view-classes.mjs";
 import type { KeycloakIFace } from 'types/keycloak-provider';
 
 registerUIWebComponents();
+
 
 /**
  * The workbench module implements the entry point of the SPA Application.
  */
 
 let appConfig: WbAppConfig;
-let systemInfo: PropertiesObject = {};
+let systemInfo: SimpleProperties = {};
 
-let rootElement: HTMLElement;
+let rootElement: HTMLElement | null;
 
 let titlebar: WbTitlebar;
 let sidebar: WbSidebar;
@@ -38,7 +41,7 @@ let viewManager: WorkbenchViewManager;
 let webSocket: WebSocketConnection;
 let authProvider: AuthenticationProvider;
 
-const notificationHandler = new NotificationHandler();
+const notifyHandler = new NotificationHandler();
 
 /**
  * Application installation function
@@ -58,11 +61,11 @@ export function installApp(rootId: string) {
  */
 export const WorkbenchInterface = Object.freeze({
 
-	confirm: (msg: DialogMessage, cb: (value: boolean) => void) => {
+	confirm: (msg: DlgMessage, cb: (value: boolean) => void) => {
 		viewManager.promptConfirmation(msg, cb);
 	},
 
-	sendWsoMessage: (wsoMsg: WsoCommonMessage, afterSentCb: () => void = null) => {
+	sendWsoMessage: (wsoMsg: WsoCommonMessage, afterSentCb?: () => void) => {
 		return webSocket.sendMessage(wsoMsg, afterSentCb);
 	},
 
@@ -70,24 +73,16 @@ export const WorkbenchInterface = Object.freeze({
 		webSocket.addMessageListener(cb);
 	},
 
-	statusLineInfo: (info: string) => {
-		statusline.setInfoText(info);
+	subscribeForNotification: <T extends Notification>(types: Class<T> | Class<T>[], cb: NotificationListener<T>) => {
+		return notifyHandler.subscribe(types, cb);
 	},
 
-	titleInfo: (info: string) => {
-		titlebar.setTitleText(info);
-	},
-
-	subscribeForNotification: (cb: NotificationListener) => {
-		return notificationHandler.subscribe(cb);
-	},
-
-	unsubscribeNotification: (cb: NotificationListener) => {
-		notificationHandler.unsubscribe(cb);
+	unsubscribeNotification: <T extends Notification>(cb: NotificationListener<T>) => {
+		notifyHandler.unsubscribe(cb);
 	},
 
 	publish: (notification: Notification) => {
-		notificationHandler.publish(notification);
+		notifyHandler.publish(notification);
 	},
 
 	getAuthorizationToken: async () => {
@@ -103,9 +98,8 @@ export const WorkbenchInterface = Object.freeze({
 export function processSystemLogin() {
 	if (authProvider) {
 		if (authProvider.isLoggedIn()) {
-			WorkbenchInterface.confirm({
-				message: "<b>Log Off</b><br>Do you want to Log Off from the Server System?"
-			}, (value) => value ? authProvider.doLogOff() : null);
+			WorkbenchInterface.confirm(new DlgMessage("<b>Log Off</b><br>Do you want to Log Off from the Server System?"), 
+			(value) => value ? authProvider.doLogOff() : null);
 		} else {
 			authProvider.doLogIn();
 		}
@@ -122,38 +116,50 @@ function startApp() {
 
 	initAuthentication((authenticated) => {
 		Webapi.doGET<string>(`${Webapi.service_get_wbappconfiguration}?name=${configName}`).then((config) => {
-			applyConfig(config, authenticated);
+			initAndApplyConfig(config, authenticated);
+			initApplicationFeatures();
+			initExtensionFeatures(appConfig, () => {
 
-			viewManager = new WorkbenchViewManager(document.getElementById("app-workarea"));
+				viewManager = new WorkbenchViewManager(document.getElementById("app-workarea") as HTMLElement, WorkbenchInterface);
 
-			initWebSocket();
-			createUI();
+				initWebSocket();
+				createUI();
 
-			authProvider.notify();
+				authProvider.notify();
 
-			setVisibility(rootElement, true);
-			sidebar.getItem(WbProperties.autoStartFeature())?.click();
+				setVisibility(rootElement as HTMLElement, true);
+				sidebar.getItem(WbProperties.autoStartFeature())?.click();
 
-			document.documentElement.style.cursor = "default";
+				document.documentElement.style.cursor = "default";
 
-			WbStartUtility?.close();
-			Logger.info(`Workbench App started [${configName}]`);
+				WbStartUtility?.close();
+				Logger.info(`Workbench App started [${configName}]`);
+			});
 		})
 	});
 }
 
 /**
+ * Create and register the native provided application features.
+ */
+function initApplicationFeatures() {
+	addFeature("systemLogin", new LazyFunction("app/workbench.mjs", "processSystemLogin").setReturnFunctionMode());
+
+	addFeature("systemInfos", new LazyFunction("features/system-infos.mjs", "getView"));
+
+	addFeature("toolsJSPlayground", new LazyFunction('features/js-playground.mjs', "getView"));
+}
+
+/**
  */
 function initAuthentication(appStartCb: (authenticated: boolean) => void) {
-	authProvider = new AuthenticationProvider(WbProperties.get("authenticationConfig"));
-	WorkbenchInterface.subscribeForNotification((msg: Notification) => {
-		if (msg.type === "authentication") {
-			applyLoginState();
-		}
+	authProvider = new AuthenticationProvider(WbProperties.getAuthenticationConfig());
+	WorkbenchInterface.subscribeForNotification(AuthentificationNotif, (msg: Notification) => {
+		applyLoginState();
 	});
 
 	if (WbProperties.isWebAuthenticationEnabled()) {
-		import(authProvider.config.module)
+		import(authProvider.getConfig().module as string)
 			.then((module) => {
 				authProvider.setupProviderModule(module);
 				authProvider.connect(appStartCb);
@@ -165,9 +171,20 @@ function initAuthentication(appStartCb: (authenticated: boolean) => void) {
 
 /**
  */
-function applyConfig(configJson: string, authenticated = false) {
+function initAndApplyConfig(configJson: string, authenticated = false) {
 	appConfig = new WbAppConfig(configJson);
 
+	//define the default app topic icons
+	appConfig.setTopicIcon("System", "gi_system");
+	appConfig.setTopicIcon("Tools", "tools");
+	appConfig.setTopicIcon("Server Commands", "command");
+
+	//extend the app configuration with custom definitions if an extender is available
+	WbAppConfigCustomizer["doCustomization"]?.(appConfig);
+
+	appConfig.buildTopicList();
+
+	//apply the config to the application
 	if (authenticated) {
 		appConfig.getProperties().showIntro = false;
 	}
@@ -179,6 +196,10 @@ function applyConfig(configJson: string, authenticated = false) {
 		WbProperties.applyGroup("systemInfo", appConfig.getSystemInfo());
 		systemInfo = appConfig.getSystemInfo();
 	}
+
+	Links.projectRepo.href = systemInfo["project.url"];
+	Links.projectReadmeLink.href = systemInfo["project.readme.url"];
+
 }
 
 /**
@@ -187,12 +208,14 @@ function applyLoginState() {
 	const workIcon = sidebar.getWorkPanelIcon("systemLogin");
 	const sbarItem = sidebar.getItem("systemLogin");
 
+	if (!workIcon) { return; }
+
 	if (authProvider?.isAvailable()) {
 		const authenticated = authProvider.isAuthenticated;
 		const icon = workIcon;
 
 		authProvider.getUserProfile((profile) => {
-			const userProfile = profile as UserProfile;
+			const userProfile = profile;
 			const userName = userProfile?.username || 'unknown';
 			if (authenticated) {
 				workIcon.switch({ flag: authenticated });
@@ -217,8 +240,10 @@ function applyLoginState() {
 		const hint = WbProperties.get("noLoginHint", "Login NOT available");
 		workIcon.classList.add("item-disabled");
 		workIcon.title = hint;
-		sbarItem.classList.add("item-disabled");
-		sbarItem.title = hint;
+		if (sbarItem) {
+			sbarItem.classList.add("item-disabled");
+			sbarItem.title = hint;
+		}
 	}
 }
 
@@ -234,22 +259,42 @@ function initWebSocket() {
  */
 function createUI() {
 
-	const wbDefaults = new DefaultCompProps();
-	wbDefaults.get("actionIcon").clazzes = ["wkv-action-icon"];
-
 	titlebar = (document.getElementById("app-titlebar") as WbTitlebar)
-		.build(new UIBuilder().setDefaultCompProps(wbDefaults))
 		.setStepViewsUpAction(() => { viewManager.stepViewsUp(); }, "Backward step through views")
-		.setStepViewsDownAction(() => { viewManager.stepViewsDown(); }, "Forward step through views");
+		.setStepViewsDownAction(() => { viewManager.stepViewsDown(); }, "Forward step through views")
+		.setCollapseViewsAction((icon: ActionIcon) => {
+			const flag = viewManager.hasCollapseableViews();
+			notifyHandler.publish(new CollapseViewsNtf(flag));
+		});
 
-	statusline = (document.getElementById("app-statusline") as WbStatusline)
-		.build(new UIBuilder().setDefaultCompProps(wbDefaults))
-		.setScmUrl(systemInfo.url);
+	notifyHandler.subscribe([ViewCollapsedNtf, ViewClosedNtf, ViewOpenedNtf], () => {
+		const flag = viewManager.hasCollapseableViews();
+		titlebar.icoCollapse.switch({
+			flag: !flag, cb: (icon, flag) => {
+				icon.title = flag ? "Expand all Views" : "Collapse all Views";
+			}
+		});
+	});
+
+	dolem(titlebar.logoLink).attribs({ ...Links.homePage });
+	dolem(titlebar.logoImg).attribs({ "src": "assets/workbench-logo.png" });
+
+	statusline = (document.getElementById("app-statusline") as WbStatusline);
+	dolem(statusline.imprintLink).attribs({ ...Links.imprint });
+	dolem(statusline.projectLink).attribs({ ...Links.projectRepo });
+	dolem(statusline.statusItembar).add("i", (item) => {
+		item.class(Icons.broadcast("class")).attrib("data-elem", "wsoIcon");
+
+		notifyHandler.subscribe(WsoConnectionNtf, (ntf) => {
+			item.elem.title = ntf.isConnected() ? "WebSocket [connected]" : "WebSocket [NOT connected]. Will reconnect automatically";
+			item.elem.style.setProperty("color", ntf.isConnected() ? "" : "var(--icon-disabled-fg)");
+		});
+	});
 
 	createSidebar();
 	createIntroBox();
 
-	WorkbenchInterface.titleInfo(`Tiny Demo - V.${systemInfo.version}`);
+	titlebar.setTitleText(`Workdemo App - V.${systemInfo.version}`);
 }
 
 /**
@@ -262,11 +307,11 @@ function createSidebar() {
 		.setItemAction((featureName) => {
 			callFeature(featureName, viewManager);
 		})
-		.build(new UIBuilder().setDefaultCompProps(new DefaultCompProps()));
+		.build();
 
-	new SplitBarHandler(document.getElementById("app-sidebar-splitter"))
+	new SplitBarHandler(document.getElementById("app-sidebar-splitter") as HTMLElement)
 		.setCompBefore(sidebar)
-		.setCompAfter(document.getElementById("app-workarea"))
+		.setCompAfter(document.getElementById("app-workarea") as HTMLElement)
 		.setBarrierActionBefore((splitter, val) => {
 			//sidebar width < x - collaps it
 			if (val < 100) {
@@ -283,7 +328,7 @@ function createSidebar() {
  */
 function createIntroBox() {
 
-	const intro = document.getElementById("app-intro-overlay");
+	const intro = document.getElementById("app-intro-overlay") as HTMLElement;
 
 	if (!WbProperties.showIntro()) {
 		setDisplay(intro, false);
@@ -291,21 +336,23 @@ function createIntroBox() {
 	};
 
 	onClicked(intro, (evt) => {
-		setDisplay(evt.currentTarget, false);
+		setDisplay(evt.currentTarget as HTMLElement, false);
 	});
 
-	document.getElementById("app-intro-content").innerHTML = `
+	(document.getElementById("app-intro-content") as HTMLElement).innerHTML = `
 		<span style="padding: 20px;">
 			<h1 style="color: var(--isa-title-grayblue)">Welcome to<br>Jamn Workbench</h1>
 			<span style="font-size: 18px;">
-				<p>an example of using a Spring Boot Application<br>together with plain Html5 and JavaScript<br></p>
+				<p>an example of using a SpringBoot Microservice<br>together with plain Html5 and JavaScript<br></p>
 				<p style="margin-bottom: 5px;">to build easily extendable 
-					<a class="${Icons.github("class")}" style="color: var(--isa-title-blue);" title="Jamn All-In-One MicroService"
-					target="GitHub_Repos" href="${systemInfo["readme.url"]}"><span style="margin-left: 5px;">All-in-One</span></a>
+					<a class="${Icons.github("class")}" style="color: var(--isa-title-blue);"
+						title="Jamn All-In-One MicroService" target="${Links.projectReadmeLink.target}" href="${Links.projectReadmeLink.href}">
+						<span style="margin-left: 5px;">All-in-One</span>
+					</a>
 					<span>RIA/SPA Apps</span>
 				</p>
 				<a style="font-size: 10px; color: var(--isa-title-blue);" 
-			    	href="${systemInfo["author.url"]}" title="${systemInfo.author}" target="iqbserve.de">${systemInfo.author}
+			    	href="${systemInfo["author.url"]}" title="${systemInfo.author}" target="iqbhome">${systemInfo.author}
 				</a>
 			</span>
 		</span>
@@ -318,18 +365,33 @@ function createIntroBox() {
 
 /**
  */
+class AuthentificationNotif extends Notification {
+	constructor(authenticated: boolean) {
+		super(authenticated);
+	}
+	isAuthenticated(): boolean {
+		return this.value as boolean;
+	}
+}
+
+/**
+ */
 class AuthenticationProvider {
-	module: ESModule;
-	instance: KeycloakIFace;
-	userProfile: UserProfile;
+	module!: ESModule;
+	instance!: KeycloakIFace;
+	userProfile!: UserProfile;
 
 	isAuthenticated: boolean = false;
 	timerId: number | null = null;
 
-	config: JSObject;
+	#config: ExtendedProperties;
 
-	constructor(config: JSObject = {}) {
-		this.config = { ...{ notifyingEnabled: true }, ...config };
+	constructor(config: ExtendedProperties = {}) {
+		this.#config = { ...{ notifyingEnabled: true }, ...config };
+	}
+
+	getConfig() {
+		return this.#config;
 	}
 
 	setupProviderModule(module: ESModule) {
@@ -337,33 +399,33 @@ class AuthenticationProvider {
 	}
 
 	setNotifyingEnabled(flag: boolean) {
-		this.config.notifyingEnabled = flag;
+		this.#config.notifyingEnabled = flag;
 	}
 
 	notify() {
-		if (this.config.notifyingEnabled) {
-			const msg = new Notification("authentication", { authenticated: this.isAuthenticated });
+		if (this.#config.notifyingEnabled) {
+			const msg = new AuthentificationNotif(this.isAuthenticated);
 			WorkbenchInterface.publish(msg);
 		}
 	}
 
 	connect(cb: (authenticated: boolean) => void) {
 		if (this.instance == null) {
-			checkUrlAvailable(this.config.serverUrl, (available) => {
+			checkUrlAvailable(this.#config.serverUrl as string, (available) => {
 				if (available) {
-					const provider = this.module.default as JSClass;
+					const provider = this.module.default as Class;
 					this.instance = new provider({
-						url: this.config.serverUrl,
-						realm: this.config.realm,
-						clientId: this.config.clientId
+						url: this.#config.serverUrl,
+						realm: this.#config.realm,
+						clientId: this.#config.clientId
 					}) as KeycloakIFace;
 
 					this.instance.init({
-						onLoad: this.config.onLoad,
-						checkLoginIframe: this.config.checkLoginIframe
+						onLoad: this.#config.onLoad,
+						checkLoginIframe: this.#config.checkLoginIframe
 					}).then((authenticated) => {
 						this.isAuthenticated = authenticated;
-						if (this.config.tokenRefreshInterval) {
+						if (this.#config.tokenRefreshInterval) {
 							this.createTokenRefreshTimer();
 						}
 						Logger.info(`AuthenticationProvider connected [${this.timerId}]`);
@@ -371,7 +433,7 @@ class AuthenticationProvider {
 					});
 				} else {
 					this.isAuthenticated = false;
-					Logger.warn(`Authentication Server NOT available [${this.config.serverUrl}]`);
+					Logger.warn(`Authentication Server NOT available [${this.#config.serverUrl}]`);
 					cb(false);
 				}
 			});
@@ -379,7 +441,7 @@ class AuthenticationProvider {
 	}
 
 	createTokenRefreshTimer() {
-		if (this.config.tokenRefreshInterval) {
+		if (this.#config.tokenRefreshInterval) {
 			this.timerId = setInterval(() => {
 				if (this.isLoggedIn()) {
 					try {
@@ -389,16 +451,16 @@ class AuthenticationProvider {
 						this.deleteTokenRefreshTimer();
 					}
 				}
-			}, this.config.tokenRefreshInterval);
+			}, this.#config.tokenRefreshInterval as number);
 		}
 	}
 
 	deleteTokenRefreshTimer() {
-		clearInterval(this.timerId);
+		clearInterval(this.timerId ?? undefined);
 		this.timerId = null;
 	}
 
-	getUserProfile(cb: (profile: UserProfile) => void) {
+	getUserProfile(cb: (profile: UserProfile | null) => void) {
 		if (this.isLoggedIn()) {
 			if (this.userProfile) {
 				cb(this.userProfile);

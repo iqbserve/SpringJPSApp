@@ -18,11 +18,11 @@
 **/tooling
 **/node_modules
 **/assets/js
+**/*.sik
 
 # Files #
 **/ExtensionDefFileTemplate.json
 *.code-workspace
-*.cmd
 *.class
 *.log
 *.jar
@@ -33,6 +33,7 @@
 *.tar.gz
 *.rar
 **/keycloak.js
+*.sik
 
 !/SpringJPSApp.code-workspace
 !/server-app/http/README.md

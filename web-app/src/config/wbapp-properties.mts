@@ -1,7 +1,6 @@
 /* Authored by iqbserve.de */
 
-/* Types */
-import type { JSObject } from "types/commons";
+import { ExtendedProperties } from "types/commons";
 
 /**
  * A simple properties class for global app values.
@@ -9,7 +8,7 @@ import type { JSObject } from "types/commons";
  */
 class Properties {
 
-    #entries: JSObject = {
+    #entries: Record<string, string | number | boolean | Record<string, string | number | boolean>> = {
         showIntro: true,
         autoStartFeature: "",
         logLevel: 0,
@@ -17,6 +16,11 @@ class Properties {
         webSocketUrlRoot: "/wsoapi",
         webBackendServerUrl: "",
         webAuthenticationEnabled: false,
+        extensionFeaturesModule: "wb-extension-features.mjs",
+        //include all features by default
+        featureIncludeFilter: "^.+$",
+        //exclude no features by default
+        featureExcludeFilter: "^$",
 
         systemInfo: {},
         vcUrls: {
@@ -32,10 +36,10 @@ class Properties {
             onLoad: 'check-sso', //'check-sso' 'login-required'
             checkLoginIframe: false, // Optional: Turn off iframe check if 3rd party cookie issues
             tokenRefreshInterval: 4 * 60 * 1000 // every 4 minutes
-        }
+        },
     };
 
-    get(key: string, defaultVal = null) {
+    get(key: string, defaultVal: any = null) {
         const value = this.#entries[key];
         if (value === true || value === false) { return value; }
         return this.#entries[key] || defaultVal;
@@ -46,8 +50,13 @@ class Properties {
     }
 
     applyGroup(name: string, values: object) {
-        if (!this.#entries[name]) { this.#entries[name] = {} }
-        this.#entries[name] = { ...this.#entries[name], ...values };
+        const current = this.#entries[name];
+        const typedValues = values as Record<string, string | number | boolean>;
+        if (!current || typeof current !== 'object') {
+            this.#entries[name] = typedValues;
+        } else {
+            this.#entries[name] = { ...current, ...typedValues };
+        }
     }
 
     showIntro() {
@@ -62,20 +71,76 @@ class Properties {
     webSocketUrlRoot() {
         return this.get("webSocketUrlRoot", "/wsoapi");
     }
-    webBackendServerUrl(defaultVal = null) {
+    webBackendServerUrl(defaultVal: string | null = null) {
         return this.get("webBackendServerUrl", defaultVal);
     }
-
+    extensionFeaturesModule() {
+        return this.get("extensionFeaturesModule", "/app/wb-extension-features.mjs");
+    }
+    getFeatureIncludeFilter() {
+        return this.get("featureIncludeFilter", "^.+$");
+    }
+    getFeatureExcludeFilter() {
+        return this.get("featureExcludeFilter", "^$");
+    }
     isWebAuthenticationEnabled() {
         return this.get("webAuthenticationEnabled", false);
     }
 
-    getLoggingProperties() {
+    getAuthenticationConfig(): ExtendedProperties {
+        return this.get("authenticationConfig", {});
+    }
+
+    getLoggingProperties(): ExtendedProperties {
         const pick = ["logLevel"];
         return Object.fromEntries(
             pick.map(key => [key, this.#entries[key]])
-        );
+        ) as ExtendedProperties;
     }
+
 }
 
 export const WbProperties = new Properties();
+
+
+/**
+ * Link definitions.
+ */
+type LinkAttributes = {
+    href: string;
+    target?: string;
+    title?: string;
+}
+
+export class LinkDef {
+    href: string;
+    target?: string;
+    title?: string;
+
+    constructor(attributes: LinkAttributes) {
+        this.href = attributes.href;
+        this.target = attributes.target;
+        this.title = attributes.title;
+    }
+
+    tagAttributes() : string{
+        return `
+            href="${this.href}" target="${this.target || ''}" title="${this.title || ''}"
+        `;
+    }
+}
+
+function newLinkConstant(attributes: LinkAttributes): LinkDef {
+    return new LinkDef(attributes);
+}
+
+/**
+ * The actual link constant definitions.
+ */
+export const Links = Object.freeze({
+    homePage: newLinkConstant({ href: "https://iqbserve.de", target: "iqbhome", title: "IQB Services" }),
+    imprint: newLinkConstant({ href: "https://iqbserve.de/?page=impressum", target: "iqbhome", title: "Impressum" }),
+    projectRepo: newLinkConstant({ href: "", target: "gitrepo", title: "GitHub Project Repository" }),
+    projectReadmeLink: newLinkConstant({ href: "", target: "gitrepo", title: "Project README" }),
+    DBConnectionExtension: newLinkConstant({ href: "https://github.com/iqbserve/SpringJPSApp/blob/master/sample/spring.jps.sample.DBConnectionExtension/src/main/java/spring/jps/sample/DBConnectionExtension.java", target: "gitrepo", title: "Database Connection Extension" })
+});

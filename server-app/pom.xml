@@ -26,6 +26,7 @@
 		<build.timestamp>${maven.build.timestamp}</build.timestamp>
 		<author>Andreas Weidinger - IQB Services</author>
 		<authorUrl>https://iqbserve.de/</authorUrl>
+		<project.readme.url>https://github.com/iqbserve/SpringJPSApp#spring---personal-server-app</project.readme.url>
 	</properties>
 
 	<dependencies>

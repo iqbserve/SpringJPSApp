@@ -1,10 +1,134 @@
 /* Authored by iqbserve.de */
 
-import { UIBuilder, onClicked, onKeyup, DataList, onInput, UIComp, UIBuildConfig, UIElemProps } from 'core/uibuilder.mjs';
+import { dolem, DataList, UIDefaults, newUId, createDomElementFrom, queryName, querySelect, onClicked, onKeyup, onInput, toBooleanValue } from 'core/uitools.mjs';
 import * as Icons from 'core/icons.mjs';
 
 /* Types */
-import type { ConfigObject, JSObject } from 'types/commons';
+import type { ConfigObject, ValueComp } from 'types/commons';
+
+/**
+ */
+class CompInitializer {
+    #initialized = false;
+
+    run(cb: () => void) {
+        if (this.#initialized) { return; }
+        cb();
+        this.#initialized = true;
+    }
+
+    reset() {
+        this.#initialized = false;
+    }
+
+    isInitialized() {
+        return this.#initialized;
+    }   
+}
+
+/**
+ */
+function getOrCreateCompLabelFor(target: HTMLElement, required: boolean = false): HTMLLabelElement {
+    let label = target.querySelector("label") as HTMLLabelElement;
+    if (!label) {
+        label = document.createElement("label") as HTMLLabelElement;
+        if (!required) {
+            label.style.display = "none";
+        }
+    }
+    return label;
+}
+
+/**
+ * View titelbar component
+ */
+export class ViewTitlebar extends HTMLElement {
+    static TagName = "view-titlebar";
+
+    titleText!: HTMLElement;
+    leftIconbar!: HTMLElement;
+    rightIconbar!: HTMLElement;
+    #iconAliasMap: Record<string, string> = {};
+    #initializer = new CompInitializer();
+
+    connectedCallback() {
+        this.#initializer.run(() => {
+            dolem(this).class("view-titlebar").html(`
+                <span class="iconbar" data-elem="leftIconbar"></span>
+                <span class="titletext" data-elem="title"></span>
+                <span class="iconbar" data-elem="rightIconbar" style="flex-direction: row-reverse;"></span>
+            `);
+
+            this.titleText = queryName(this, "title");
+            this.leftIconbar = queryName(this, "leftIconbar");
+            this.rightIconbar = queryName(this, "rightIconbar");
+        });
+    }
+
+    #setIconAlias(name: string, alias: string) {
+        this.#iconAliasMap[alias] = name;
+        return this;
+    }
+
+    setTitleText(text: string) {
+        this.titleText!.innerText = text;
+        return this;
+    }
+
+    getIcon(name: string, required = true): ActionIcon {
+        if (this.#iconAliasMap[name]) {
+            name = this.#iconAliasMap[name];
+        }
+        return querySelect(this, `a-icon[iconname='${name}']`, required) as ActionIcon;
+    }
+
+    addIconLeft(options: { alias?: string, title?: string, position?: "start" | "end" }, iconname: string, cb: (evt: Event | null) => void) {
+        const icon = ActionIcon.newIcon(iconname).setTitle(options.title ?? "");
+        if (options.position === "start") {
+            this.leftIconbar.prepend(icon);
+        } else {
+            this.leftIconbar.appendChild(icon);
+        }
+        if (options.alias) {
+            this.#setIconAlias(iconname, options.alias);
+        }
+        onClicked(icon, cb);
+        return this;
+    }
+
+    addIconRight(options: { alias?: string, title?: string, position?: "start" | "end" }, iconname: string, cb: (evt: Event | null) => void) {
+        const icon = ActionIcon.newIcon(iconname).setTitle(options.title ?? "");
+        if (options.position === "start") {
+            this.rightIconbar.prepend(icon);
+        } else {
+            this.rightIconbar.appendChild(icon);
+        }
+        if (options.alias) {
+            this.#setIconAlias(iconname, options.alias);
+        }
+        onClicked(icon, cb);
+        return this;
+    }
+
+    setIconAction(name: string, cb: (evt: Event | null) => void, title?: string) {
+        const icon = this.getIcon(name);
+        if (title) { icon!.title = title; }
+        onClicked(icon, (evt) => { cb(evt); });
+        return this;
+    }
+
+    setIconVisible(name: string, visible: boolean) {
+        const icon = this.getIcon(name, false);
+        if (icon) { icon.style.display = visible ? "" : "none"; }
+        return this;
+    }
+
+    setIconEnabled(name: string, enabled: boolean) {
+        const icon = this.getIcon(name, false);
+        if (icon) { icon.setEnabled(enabled); }
+        return this;
+    }
+}
 
 /**
  * App titelbar component
@@ -12,59 +136,66 @@ import type { ConfigObject, JSObject } from 'types/commons';
 export class WbTitlebar extends HTMLElement {
     static TagName = "wb-titlebar";
 
-    #elem: JSObject = {};
+    titleText!: HTMLElement;
+    icoStepup!: HTMLElement;
+    icoStepdown!: HTMLElement;
+    icoCollapse!: ActionIcon;
+    logoLink!: HTMLElement;
+    logoImg!: HTMLImageElement;
+    #initializer = new CompInitializer();
 
-    constructor() {
-        super();
-    }
+    connectedCallback() {
+        this.#initializer.run(() => {
 
-    #createUI(builder: UIBuilder) {
-        builder.setElementCollection(this.#elem);
+            const icoUp = Icons.caretup();
+            const icoDown = Icons.caretdown();
+            const icoCollapse = Icons.collapse();
 
-        builder.newUICompFor(this)
-            .style({ "user-select": "none" })
-            .add("a", (logoIcon) => {
-                logoIcon.attrib({ href: "https://iqbserve.de/", target: "iqbserve.de" }).style({ "min-width": "fit-content" })
-                    .add("img", (logoIconImg) => {
-                        logoIconImg.class("wtb-item")
-                            .attrib({ src: "assets/workbench-logo.png", title: "IQB Services", alt: "logo" })
-                            .style({ width: "22px", height: "22px" });
-                    })
-            })
-            .addContainer((elem) => {
-                elem.html("Jamn Workbench -").class("wtb-item").style({ "min-width": "fit-content" });
-            })
-            .addContainer({ varid: "titleText" }, (elem) => {
-                elem.html("[ ]").class("wtb-item").style({ width: "100%", "user-select": "text" });
-            })
-            .addContainer((titleIconBar) => {
-                titleIconBar.class(["wtb-item", "wtb-ctrl-panel"])
-                    .addActionIcon({ varid: "icoStepup", iconName: Icons.caretup() })
-                    .addActionIcon({ varid: "icoStepdown", iconName: Icons.caretdown() });
-            });
-    }
+            this.innerHTML = `
+                <a style="min-width: fit-content;">
+                    <img class="wtb-item" alt="logo" style="width: 22px; height: 22px;">
+                </a>
+                <span class="wtb-item" style="min-width: fit-content;">Jamn Workbench -</span>
+                <span class="wtb-item" data-elem="titleText" style="width: 100%; user-select: text;">[ ]</span>
+                <span class="wtb-item wtb-ctrl-panel">
+                    <a-icon iconname=${icoCollapse} title="Expand/Collapse all Views"></a-icon>
+                    <span class="icon-separator" style="margin-left: 5px; margin-right: 5px;"></span>
+                    <a-icon iconname=${icoUp} title="Backward step through views"></a-icon>
+                    <a-icon iconname=${icoDown} title="Forward step through views"></a-icon>
+                </span>
+            `;
 
-    build(builder: UIBuilder) {
-        this.#createUI(builder);
-        return this;
+            this.titleText = queryName(this, "titleText");
+            this.icoStepup = querySelect(this, `a-icon[iconname='${icoUp}']`);
+            this.icoStepdown = querySelect(this, `a-icon[iconname='${icoDown}']`);
+            this.icoCollapse = querySelect(this, `a-icon[iconname='${icoCollapse}']`) as ActionIcon;
+            this.logoLink = this.firstElementChild as HTMLElement;
+            this.logoImg = this.logoLink.firstElementChild as HTMLImageElement;
+        });
     }
 
     setStepViewsDownAction(cb: () => void, title?: string) {
-        if (title) { this.#elem.icoStepdown.title = title; }
-        onClicked(this.#elem.icoStepdown, () => { cb(); });
+        if (title) { this.icoStepdown!.title = title; }
+        onClicked(this.icoStepdown, () => { cb(); });
         return this;
     }
 
     setStepViewsUpAction(cb: () => void, title?: string) {
-        if (title) { this.#elem.icoStepup.title = title; }
-        onClicked(this.#elem.icoStepup, () => { cb(); });
+        if (title) { this.icoStepup!.title = title; }
+        onClicked(this.icoStepup, () => { cb(); });
+        return this;
+    }
+
+    setCollapseViewsAction(cb: (icon: ActionIcon) => void, title?: string) {
+        onClicked(this.icoCollapse, () => {
+            cb(this.icoCollapse);
+        });
         return this;
     }
 
     setTitleText(text: string) {
-        this.#elem.titleText.innerHTML = `[ ${text} ]`;
+        this.titleText!.innerHTML = `[ ${text} ]`;
     }
-
 }
 
 /**
@@ -73,44 +204,48 @@ export class WbTitlebar extends HTMLElement {
 export class WbStatusline extends HTMLElement {
     static TagName = "wb-statusline";
 
-    #elem: JSObject = {};
+    infoText!: HTMLElement;
+    imprintLink!: HTMLElement;
+    projectLink!: HTMLElement;
+    statusItembar!: HTMLElement;
+    #initializer = new CompInitializer();
 
-    constructor() {
-        super();
-    }
+    connectedCallback() {
+        this.#initializer.run(() => {
 
-    #createUI(builder: UIBuilder) {
-        builder.setElementCollection(this.#elem);
+            const cls = UIDefaults.classes;
 
-        builder.newUICompFor(this)
-            .style({ "user-select": "none" })
-            .addContainer((prefixText) => {
-                prefixText.html("Info:").class("wsl-item").style({ width: "30px" });
-            })
-            .addContainer({ varid: "infoText" }, (infoText) => {
-                infoText.class("wsl-item").style({ width: "100%", "user-select": "text" });
-            })
-            .addContainer((iconBar) => {
-                iconBar.class("wsl-item").style({ width: "50px", "margin-right": "5px", "text-align": "center" })
-                    .add({ elemType: "a", varid: "gitLink" }, (gitLink) => {
-                        gitLink.class(Icons.github("classes"))
-                            .attrib({ title: "Git repo", target: "GitHub_Repos" });
-                    });
-            });
-    }
+            this.innerHTML = `
+                <span class="wsl-item" style="width: 30px">Info:</span>
+                <span class="wsl-item" data-elem="infoText" style="width: 100%; user-select: text"></span>
+                <span data-elem="statusItembar" class="wkv-rowcomp" style="width: fit-content; text-align: right; margin-right: 10px; gap: 15px;">
+                </span>
+                <span class="wsl-item" style="width: fit-content; text-align: right;">
+                    <a class="${cls.wkv_link_ctrl()}" data-elem="imprintLink" style="text-decoration: none">Impressum</a>
+                </span>
+                <span class="wsl-item" style="width: fit-content; margin-right: 10px; text-align: center">
+                    <a class="${Icons.github("class")}" data-elem="projectLink"></a>
+                </span>
+            `;
 
-    build(builder: UIBuilder) {
-        this.#createUI(builder);
-        return this;
-    }
+            this.infoText = queryName(this, "infoText");
+            this.projectLink = queryName(this, "projectLink");
+            this.imprintLink = queryName(this, "imprintLink");
+            this.statusItembar = queryName(this, "statusItembar");
 
-    setScmUrl(url: string) {
-        this.#elem.gitLink.href = url;
-        return this;
+        });
     }
 
     setInfoText(text: string) {
-        this.#elem.infoText.innerHTML = text;
+        this.infoText.innerHTML = text;
+    }
+
+    addStatusItem(item: HTMLElement) {
+        this.statusItembar.appendChild(item);
+    }
+    
+    getStatusItem(name: string) : HTMLElement{
+        return queryName(this, name, false);
     }
 }
 
@@ -124,69 +259,74 @@ export class WbSidebar extends HTMLElement {
     #workItemDefs: Array<ConfigObject> = [];
     #itemAction: (featureName: string) => void = () => { };
 
-    #elem: JSObject = {};
+    #body!: HTMLElement;
+    #topicHead!: HTMLElement;
+    #topicList!: HTMLElement;
+    #menuIcon!: HTMLElement;
+    #workIconBar!: HTMLElement;
 
-    constructor() {
-        super();
+    connectedCallback() {
+
+        this.innerHTML = `
+            <span data-elem="header" class="sidebar-header">
+                <a-icon data-elem="menuIcon" iconname="${Icons.menu()}" class="sidebar-header-icon" title="Show/Hide sidebar menu"></a-icon>
+                <span data-elem="workIconBar" class="sidebar-header-workicons"></span>
+            </span>
+
+            <span data-elem="body" class="sidebar-body">
+                <span data-elem="topicHead" class="sbar-topic-head">
+                    <a-icon data-elem="toggleExpandIcon" iconname="${Icons.gi_toggleExpand()}" class="sidebar-header-icon" title="Expand/Collapse Topics"
+                        style="font-size: 14px; margin-left: 10px">
+                    </a-icon>
+                    <input data-elem="searchField" class="embedded-search-field" type="text" placeholder="Filter ..."
+                        style="width: 50%; max-width: 150px" id="main-sidebar-search-field"/>
+                </span>
+            </span>
+            
+            <ul data-elem="topicList" class="sbar-topic-list"></ul>
+        `;
+
+        this.#body = queryName(this, "body");
+        this.#topicHead = queryName(this, "topicHead");
+        this.#workIconBar = queryName(this, "workIconBar");
+        this.#topicList = queryName(this, "topicList");
+        this.#menuIcon = queryName(this, "menuIcon");
+
+        onClicked(this.#menuIcon, () => {
+            this.toggleCollapse();
+        });
+
+        const expandIcon = queryName(this, "toggleExpandIcon");
+        onClicked(expandIcon, () => {
+            this.#expandTopics(expandIcon as ActionIcon);
+        });
+
+        const searchField = queryName(this, "searchField");
+        onKeyup(searchField, (evt) => {
+            this.#filterItems((evt.target as HTMLInputElement).value);
+        });
     }
 
-    #createUI(builder: UIBuilder) {
-        builder.setElementCollection(this.#elem);
-
-        builder.newUICompFor(this)
-            .addContainer({ varid: "header", clazzes: "sidebar-header" }, (header) => {
-                header.addActionIcon({ varid: "menuIcon", iconName: Icons.menu() }, (menuIcon) => {
-                    menuIcon.title("Show/Hide sidebar menu").class("sidebar-header-icon");
-                    onClicked(menuIcon, () => {
-                        this.toggleCollapse();
-                    })
-                })
-                    .addContainer({ varid: "workIconBar", clazzes: "sidebar-header-workicons" });
-            })
-            .addContainer({ varid: "body", clazzes: "sidebar-body" }, (body) => {
-                body.addContainer({ varid: "topicHead", clazzes: "sbar-topic-head" }, (topicHead) => {
-                    topicHead.addActionIcon({ iconName: Icons.gi_toggleExpand() }, (icon) => {
-                        icon.title("Expand/Collapse Topics").class("sidebar-header-icon").style({ "font-size": "14px", "margin-left": "10px" });
-                        onClicked(icon, () => {
-                            this.#expandTopics(icon.domElem);
-                        });
-                    })
-                        .addTextField({ clazzes: "embedded-search-field" }, (searchField) => {
-                            searchField.style({ width: "50%", "max-width": "150px" }).attrib({ placeholder: "Filter ..." });
-                            onKeyup(searchField, (evt) => {
-                                this.#filterItems(evt.target.value);
-                            })
-                        });
-                })
-            })
-            .addList({ varid: "topicList", clazzes: "sbar-topic-list" });
-    }
-
-    #newWorkIcon(id, iconName) {
-        const elem = UIBuilder.createDomElementFrom(`<a-icon iconname="${iconName}" id="${id}" class="sidebar-header-icon"></a-icon>`);
+    #newWorkIcon(id: string | undefined, iconName: string): HTMLElement {
+        const elem = createDomElementFrom(`<a-icon iconname="${iconName}" id="${id}" class="sidebar-header-icon"></a-icon>`) as HTMLElement;
         return elem;
     }
 
     #onItemClick(evt: Event) {
         const target = evt.target as HTMLElement;
-        this.#itemAction(target.dataset.feature);
+        this.#itemAction(target.dataset.feature ?? "");
     }
 
     #createTopicList() {
 
-        const topicListElem = this.#elem.topicList;
-        let topicElem = null;
-        let itemElem = null;
-        let itemListElem = null;
-
         this.#topicDefs.forEach((topicDef: ConfigObject) => {
-            topicElem = this.#newTopic(topicDef.id, topicDef);
-            itemListElem = this.#newTopicList();
+            const topicElem = this.#newTopic(topicDef.id as string, topicDef);
+            const itemListElem = this.#newTopicList();
             topicElem.append(itemListElem);
-            topicListElem.append(topicElem);
+            this.#topicList.append(topicElem);
 
             (topicDef.items as Array<ConfigObject>)?.forEach((itemDef: ConfigObject) => {
-                itemElem = this.#newTopicItem(itemDef.id, itemDef.text, itemDef.feature);
+                const itemElem = this.#newTopicItem(itemDef.id as string, itemDef.text as string, itemDef.feature as string);
                 itemListElem.append(itemElem);
                 onClicked(itemElem, (evt) => {
                     this.#onItemClick(evt);
@@ -195,10 +335,10 @@ export class WbSidebar extends HTMLElement {
         });
     }
 
-    #newTopic(key, def) {
+    #newTopic(key: string, def: ConfigObject): HTMLElement {
 
-        const iconClass = Icons.getIconClassString(def.icon);
-        const text = def.text;
+        const iconClass = Icons.getIconClassString(def.icon as string);
+        const text = def.text as string;
         const html = `
         <li class="sbar-topic" name="${text}">
             <span class="sbar-topic-header node-trigger">
@@ -206,12 +346,13 @@ export class WbSidebar extends HTMLElement {
                 <span class="sbar-topic-text node-trigger">${text}</span>
             </span>
         </li>`;
-        const elem = UIBuilder.createDomElementFrom(html);
+        const elem = createDomElementFrom(html) as HTMLElement;
 
         onClicked(elem, (evt) => {
             //prevent collapsing topic
-            if (evt.target.classList.contains("node-trigger")) {
-                const list = evt.currentTarget.lastChild;
+            const target = evt.target as HTMLElement;
+            if (target.classList.contains("node-trigger")) {
+                const list = (evt.currentTarget as HTMLElement).lastChild as HTMLElement | null;
                 if (list) {
                     if (list.style.display == "none" || list.style.display == "") {
                         list.style.display = "block";
@@ -225,21 +366,20 @@ export class WbSidebar extends HTMLElement {
         return elem;
     }
 
-    #newTopicList() {
+    #newTopicList(): HTMLElement {
         const html = `<ul class="sbar-item-list"></ul>`;
-        const list = UIBuilder.createDomElementFrom(html);
-        return list;
+        return createDomElementFrom(html) as HTMLElement;
     }
 
-    #newTopicItem(id, text, feature) {
-        id = id ? "id=" + id : "";
-        feature = feature ? `data-feature="${feature}"` : "";
-        const html = `<li class="sbar-item" ${id} ${feature}>${text}</li>`;
-        return UIBuilder.createDomElementFrom(html);
+    #newTopicItem(id: string, text: string, feature: string): HTMLElement {
+        const idAttr = id ? "id=" + id : "";
+        const featureAttr = feature ? `data-feature="${feature}"` : "";
+        const html = `<li class="sbar-item" ${idAttr} ${featureAttr}>${text}</li>`;
+        return createDomElementFrom(html) as HTMLElement;
     }
 
-    #expandTopics(icon) {
-        let displayVal;
+    #expandTopics(icon: ActionIcon) {
+        let displayVal = "";
         icon.switch({
             cb: (icon, flag) => {
                 icon.title = flag ? "Collapse Topics" : "Expand Topics";
@@ -259,20 +399,20 @@ export class WbSidebar extends HTMLElement {
         const hasFilter = filter.length > 0;
 
         if (hasFilter) {
-            this.#elem.topicHead.classList.add("topic-head-freez");
+            this.#topicHead.classList.add("topic-head-freez");
         } else {
-            this.#elem.topicHead.classList.remove("topic-head-freez");
+            this.#topicHead.classList.remove("topic-head-freez");
         }
 
-        const showItem = (flag, item) => {
-            const topic = item.parentElement.parentElement;
+        const showItem = (flag: boolean, item: HTMLElement) => {
+            const topic = item.parentElement?.parentElement as HTMLElement;
 
             item.style.display = flag ? "" : "none";
             if (flag) {
                 //ensure items are visible - not collapsed
-                item.parentElement.style.display = "block"
+                if (item.parentElement) { item.parentElement.style.display = "block"; }
             };
-            if (item.parentElement.querySelectorAll('li:not([style*="display: none;"])').length == 0) {
+            if (item.parentElement?.querySelectorAll('li:not([style*="display: none;"])').length === 0) {
                 topic.style.display = "none";
             } else {
                 topic.style.display = "block";
@@ -313,27 +453,26 @@ export class WbSidebar extends HTMLElement {
         return this;
     }
 
-    build(builder: UIBuilder) {
-        this.#createUI(builder);
+    build() {
         this.#createTopicList();
         this.#createWorkItemPanel();
         return this;
     }
 
     isCollapsed() {
-        return this.#elem.menuIcon.classList.contains("rot90");
+        return this.#menuIcon.classList.contains("rot90");
     }
 
     toggleCollapse() {
         if (this.isCollapsed()) {
-            this.#elem.topicList.style.display = "block";
-            this.#elem.body.style.display = "block";
-            this.#elem.menuIcon.classList.toggle("rot90");
+            this.#topicList.style.display = "block";
+            this.#body.style.display = "block";
+            this.#menuIcon.classList.toggle("rot90");
             this.style.width = "225px";
         } else {
-            this.#elem.topicList.style.display = "none";
-            this.#elem.body.style.display = "none";
-            this.#elem.menuIcon.classList.toggle("rot90");
+            this.#topicList.style.display = "none";
+            this.#body.style.display = "none";
+            this.#menuIcon.classList.toggle("rot90");
             this.style.width = "50px";
         }
     }
@@ -341,17 +480,14 @@ export class WbSidebar extends HTMLElement {
     /**
      * { text: , id: , icon:  }
      */
-    addHeaderWorkIcon(def) {
-        let icon = null;
-        const workIconBar = this.#elem.workIconBar;
+    addHeaderWorkIcon(def: ConfigObject): HTMLElement | null {
+        let icon: HTMLElement | null = null;
+        const workIconBar = this.#workIconBar;
         if (def.icon) {
-            icon = this.#newWorkIcon(def.id, def.icon);
-            icon.title = def.text ? def.text : "";
-            icon.dataset.feature = def.feature ? def.feature : "";
+            icon = this.#newWorkIcon(def.id as string, def.icon as string);
+            icon.title = def.text ? (def.text as string) : "";
+            icon.dataset.feature = def.feature ? (def.feature as string) : "";
             workIconBar.append(icon);
-            if (icon.dataset.feature) {
-                workIconBar[icon.dataset.feature] = icon;
-            }
 
             onClicked(icon, (evt) => {
                 this.#onItemClick(evt);
@@ -361,11 +497,11 @@ export class WbSidebar extends HTMLElement {
     }
 
     getItem(featureId: string): HTMLElement | null {
-        return this.#elem.topicList.querySelector(`li[data-feature="${featureId.trim()}"]`);
+        return this.#topicList.querySelector(`li[data-feature="${featureId.trim()}"]`);
     }
 
     getWorkPanelIcon(featureId: string): ActionIcon | null {
-        return this.#elem.workIconBar[featureId];
+        return this.#workIconBar.querySelector(`a-icon[data-feature="${featureId.trim()}"]`);
     }
 }
 
@@ -375,9 +511,17 @@ export class WbSidebar extends HTMLElement {
 export class ActionIcon extends HTMLElement {
     static TagName = "a-icon";
 
+    static newIcon(iconname: string): ActionIcon {
+        const icon = document.createElement(ActionIcon.TagName) as ActionIcon;
+        icon.setAttribute("iconname", iconname);
+        return icon;
+    }
+
     static observedAttributes = ['iconname'];
 
     iconname = "";
+    #initialized = false;
+
     constructor() {
         super();
     }
@@ -390,12 +534,11 @@ export class ActionIcon extends HTMLElement {
         return Icons.getIconShapeClasses(this.iconname)[idx];
     }
 
-    attributeChangedCallback(name, oldValue, newValue) {
-        if (name === "iconname") {
-            this.iconname = newValue;
-            this.#getIconClasses().forEach(clazz => {
-                this.classList.add(clazz);
-            });
+    attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null) {
+        if (name === "iconname" && !this.#initialized) {
+            this.iconname = newValue ?? "";
+            this.classList.add(...this.#getIconClasses(), UIDefaults.classes.wkv_action_icon());
+            this.#initialized = true;
         }
     }
 
@@ -404,11 +547,7 @@ export class ActionIcon extends HTMLElement {
     }
 
     setEnabled(flag: boolean) {
-        if (flag) {
-            this.style["pointer-events"] = "all";
-        } else {
-            this.style["pointer-events"] = "none";
-        }
+        this.classList.toggle("icon-disabled", !flag);
     }
 
     switch(options?: { flag?: boolean, cb?: (icon: ActionIcon, flag: boolean) => void }): void {
@@ -425,12 +564,17 @@ export class ActionIcon extends HTMLElement {
             opts.cb(this, opts.flag);
         }
     }
+
+    setTitle(title: string) {
+        this.setAttribute("title", title);
+        return this;
+    }
 }
 
 /**
  * Simple CRUD component
  */
-export class SimpleCrudComp extends HTMLElement {
+export class SimpleCrudComp extends HTMLElement implements ValueComp {
     static TagName = "simple-crud-comp";
 
     static ICON_ERASE = "iconErase";
@@ -438,91 +582,99 @@ export class SimpleCrudComp extends HTMLElement {
     static ICON_DELETE = "iconDelete";
     static SEPARATOR = "separator";
 
-    elem: JSObject = {};
-    dataList: DataList;
+    static observedAttributes = ['placeholder', 'title', 'field-width'];
 
-    constructor() {
-        super();
+    #tfData!: HTMLInputElement;
+    #lbData!: HTMLLabelElement;
+    #dataList!: DataList;
+
+    #actionBar!: HTMLElement;
+    #iconErase!: ActionIcon;
+    #iconSave!: ActionIcon;
+    #iconDelete!: ActionIcon;
+    #separator!: HTMLElement;
+
+    #initializer = new CompInitializer();
+
+    attributeChangedCallback(name: string, oldValue: string, newValue: string) {
+        this.connectedCallback();
+        if (name === 'placeholder') {
+            this.#tfData.setAttribute('placeholder', newValue);
+        } else if (name === 'title') {
+            this.#tfData.setAttribute('title', newValue);
+        } else if (name === 'field-width') {
+            this.#tfData.style.width = newValue;
+        }
     }
 
-    createUI(builder: UIBuilder) {
-        const comp = builder.newUICompFor(this);
+    connectedCallback() {
+        this.#initializer.run(() => {
 
-        comp.style({ display: "flex", "gap": comp.domElem.style.gap || "10px" })
-            .addRowContainer(null, (fieldPart) => {
-                fieldPart
-                    .style({ "align-items": "center" })
-                    .addLabelTextField(
-                        { varid: "lbData", text: "Name:" }, { varid: "tfData", datalist: [] }, (label, field) => {
-                            field.style({ width: "250px" });
-                        })
-            });
+            const cls = UIDefaults.classes;
+            const tfDataId = newUId();
 
-        this.createActionbar(comp);
-        this.dataList = builder.getDataListFor("tfData");
+            this.classList.add(cls.wkv_comp());
+            this.style.gap = this.style.gap ? this.style.gap : "10px";
 
-        return comp;
-    }
+            this.innerHTML = `
+                <span class="${cls.wkv_comp()}" style="align-items: center">
+                    <datalist></datalist>
+                    <label class="wkv-label-ctrl" for="${tfDataId}" style="width: 80px; display: none">Name:</label>
+                    <input class="wkv-value-ctrl" type="text" id="${tfDataId}" placeholder="name" style="width: 200px" />
+                </span>
 
-    createActionbar(comp: UIComp) {
-        comp.addRowContainer({ varid: "actionBar" }, (actionBar) => {
-            actionBar
-                .style({ "align-items": "center", "gap": "20px" })
-                .addActionIcon({ varid: "iconErase", iconName: Icons.eraser(), title: "Clear current selection" }, (icon) => {
-                    icon.style({ "order": "1" });
-                })
-                .addActionIcon({ varid: "iconSave", iconName: Icons.save(), title: "Save current selection" }, (icon) => {
-                    icon.style({ "order": "2" });
-                })
-                .add({ varid: "separator", elemType: "span" }, (separator) => {
-                    separator.style({ "order": "3", height: "20px", "border-right": "1px solid var(--border-gray)" })
-                })
-                .addActionIcon({ varid: "iconDelete", iconName: Icons.trash(), title: "Delete current selection" }, (icon) => {
-                    icon.style({ "order": "4" });
-                });
+                <span class="${cls.wkv_comp()}" style="align-items: center; gap: 20px" data-elem="actionBar">
+                    <a-icon iconname="${Icons.eraser()}" title="Clear current selection" style="order: 1">
+                    </a-icon>
+                    <a-icon iconname="${Icons.save()}" title="Save current selection" style="order: 2">
+                    </a-icon>
+                    <span class="icon-separator" style="order: 3;" data-elem="separator">
+                    </span>
+                    <a-icon iconname="${Icons.trash()}" title="Delete current selection" style="order: 4">
+                    </a-icon>
+                </span>
+            `;
+
+            this.#tfData = querySelect(this, `input`) as HTMLInputElement;
+            this.#lbData = querySelect(this, `label`) as HTMLLabelElement;
+            this.#dataList = new DataList(this.#tfData, querySelect(this, `datalist`) as HTMLDataListElement);
+
+            this.#actionBar = queryName(this, "actionBar") as HTMLElement;
+            this.#separator = queryName(this, "separator") as HTMLElement;
+            this.#iconErase = querySelect(this, `[iconname="${Icons.eraser()}"]`) as ActionIcon;
+            this.#iconSave = querySelect(this, `[iconname="${Icons.save()}"]`) as ActionIcon;
+            this.#iconDelete = querySelect(this, `[iconname="${Icons.trash()}"]`) as ActionIcon;
+
+            dolem(this.#tfData).attribs(UIDefaults.attributes.no_text_checks);
+
         });
     }
 
-    build(builder: UIBuilder, config?: UIBuildConfig) {
-        const ctx = { builder: builder, options: config?.options };
-        if (config?.beforeBuild) {
-            config.beforeBuild(this, ctx);
-        } else {
-            this.beforeBuild(ctx);
-        }
-
-        const comp = this.createUI(ctx.builder);
-        if (config?.afterBuild) {
-            config.afterBuild(comp);
-        }
+    build() {
+        this.connectedCallback();
         return this;
     }
 
-    beforeBuild(ctx: { builder: UIBuilder }) {
-        //create a new builder to keep elem collection internal
-        ctx.builder = new UIBuilder(ctx.builder.getDefaultCompProps()).setElementCollection(this.elem);
-    }
-
-    setStyle(styleProps: UIElemProps) {
-        UIBuilder.setStyleOf(this, styleProps);
+    setStyle(styleProps: Record<string, string> | string) {
+        dolem(this).style(styleProps);
         return this;
     }
 
     configure(cb: (comp: SimpleCrudComp, label: HTMLLabelElement, field: HTMLInputElement, actionBar: HTMLElement) => void) {
-        cb(this, this.elem.lbData, this.elem.tfData, this.elem.actionBar);
+        cb(this, this.#lbData, this.#tfData, this.#actionBar);
         return this;
     }
 
-    getFieldValue() {
-        return this.elem.tfData.value;
+    getValue(): string {
+        return this.#tfData.value;
     }
 
-    setFieldValue(value: string) {
-        this.elem.tfData.value = value;
+    setValue(value: string) {
+        this.#tfData.value = value;
     }
 
-    hasFieldValue(): boolean {
-        return this.elem.tfData.value.trim() !== "";
+    hasValue(): boolean {
+        return this.#tfData.value.trim() !== "";
     }
 
     appendTo(target: HTMLElement) {
@@ -531,94 +683,574 @@ export class SimpleCrudComp extends HTMLElement {
     }
 
     setLabelText(text: string) {
-        this.elem.lbData.textContent = text;
+        this.#lbData.textContent = text;
         return this;
     }
 
     displayLabel(flag: boolean) {
-        this.elem.lbData.style.display = flag ? "" : "none";
+        this.#lbData.style.display = flag ? "" : "none";
         return this;
     }
 
     displaySeparator(flag: boolean) {
-        this.elem.separator.style.display = flag ? "" : "none";
+        this.#separator.style.display = flag ? "" : "none";
         return this;
     }
 
     setPlaceholder(text: string) {
-        this.elem.tfData.setAttribute("placeholder", text);
+        this.#tfData.setAttribute("placeholder", text);
         return this;
     }
 
-    setIconPos(name: string, pos: number) {
-        this.elem[name].style.order = pos;
+    setIconPos(name: keyof this, pos: number) {
+        (this[name] as ActionIcon).style.order = pos.toString();
         return this;
     }
 
     setBarPosition(pos: 'right' | 'top' | 'bottom') {
         if (pos == 'right') {
-            this.style["flex-direction"] = "row";
+            this.style.setProperty("flex-direction", "row");
         } else if (pos == 'top') {
-            this.style["flex-direction"] = "column-reverse";
+            this.style.setProperty("flex-direction", "column-reverse");
         } else if (pos == 'bottom') {
-            this.style["flex-direction"] = "column";
+            this.style.setProperty("flex-direction", "column");
         }
         return this;
     }
 
     setFieldWidth(width: string) {
-        this.elem.tfData.style["width"] = width;
+        this.#tfData.style["width"] = width;
         return this;
     }
 
     setItems(items: string[]) {
-        this.dataList.setOptions(items)
+        this.#dataList.setOptions(items)
         return this;
     }
 
     addItem(item: string) {
-        this.dataList.addOption(item);
+        this.#dataList.addOption(item);
         return this;
     }
 
     removeItem(item: string) {
-        this.dataList.removeOption(item);
+        this.#dataList.removeOption(item);
         return this;
     }
 
     setSelectionChangedAction(cb: (comp: SimpleCrudComp, evt?: Event) => void) {
-        onInput(this.elem.tfData, (evt: Event) => {
+        onInput(this.#tfData, (evt: Event) => {
             cb(this, evt);
         });
         return this;
     }
 
     setClearAction(cb: (comp: SimpleCrudComp, evt?: Event) => void, title?: string) {
-        if (title) { this.elem.iconErase.title = title; }
-        onClicked(this.elem.iconErase, (evt: Event) => {
+        if (title) { this.#iconErase.title = title; }
+        onClicked(this.#iconErase, (evt: Event) => {
             cb(this, evt);
         });
         return this;
     }
 
     setSaveAction(cb: () => void, title?: string) {
-        if (title) { this.elem.iconSave.title = title; }
-        onClicked(this.elem.iconSave, cb);
+        if (title) { this.#iconSave.title = title; }
+        onClicked(this.#iconSave, cb);
         return this;
     }
 
     setDeleteAction(cb: () => void, title?: string) {
-        if (title) { this.elem.iconDelete.title = title; }
-        onClicked(this.elem.iconDelete, cb);
+        if (title) { this.#iconDelete.title = title; }
+        onClicked(this.#iconDelete, cb);
         return this;
     }
 }
 
+/**
+ * Simple text input component
+ */
+export class TextfieldComp extends HTMLElement implements ValueComp {
+    static TagName = "textfield-comp";
+
+    static observedAttributes = ['placeholder', 'title', 'readonly'];
+
+    label!: HTMLLabelElement;
+    ctrl!: HTMLInputElement;
+    #initializer = new CompInitializer();
+
+    attributeChangedCallback(name: string, oldValue: string, newValue: string) {
+        this.connectedCallback();
+        if (name === 'placeholder') {
+            this.ctrl.setAttribute('placeholder', newValue);
+        } else if (name === 'title') {
+            this.ctrl.setAttribute('title', newValue);
+        } else if (name === 'readonly') {
+            const cls = UIDefaults.classes;
+            if (newValue === "true") {
+                this.ctrl.classList.add(cls.input_readonly());
+                this.ctrl.setAttribute('disabled', 'true');
+            } else {
+                this.ctrl.classList.remove(cls.input_readonly());
+                this.ctrl.removeAttribute('disabled');
+            }
+        }
+    }
+
+    connectedCallback() {
+        this.#initializer.run(() => {
+
+            const cls = UIDefaults.classes;
+            const id = newUId();
+
+            this.classList.add(cls.wkv_comp());
+            this.label = getOrCreateCompLabelFor(this);
+            dolem(this.label).class(cls.wkv_label_ctrl()).attribs({ for: id });
+            if (!this.contains(this.label)) {
+                this.appendChild(this.label);
+            }
+
+            this.ctrl = (this.querySelector("input") || document.createElement("input")) as HTMLInputElement;
+            const type = this.ctrl.getAttribute('type') || 'text';
+
+            dolem(this.ctrl).class(cls.wkv_value_ctrl()).attribs({ type: type, id: id, ...UIDefaults.attributes.no_text_checks });
+            if (!this.contains(this.ctrl)) {
+                this.appendChild(this.ctrl);
+            }
+
+        });
+    }
+
+    setLabelText(text: string) {
+        this.label.textContent = text;
+        return this;
+    }
+
+    setEnabled(flag: boolean) {
+        this.ctrl.disabled = !flag;
+        return this;
+    }
+
+    setValue(value: string) {
+        this.ctrl.value = value;
+        return this;
+    }
+
+    getValue(): string {
+        return this.ctrl.value;
+    }
+}
+
+/**
+ * Simple text input component
+ */
+export class TextareaComp extends HTMLElement implements ValueComp {
+    static TagName = "textarea-comp";
+
+    static observedAttributes = ['placeholder', 'title', 'readonly', 'rows'];
+
+    label!: HTMLLabelElement;
+    ctrl!: HTMLTextAreaElement;
+    #initializer = new CompInitializer();
+
+    attributeChangedCallback(name: string, oldValue: string, newValue: string) {
+        this.connectedCallback();
+        if (name === 'placeholder') {
+            this.ctrl.setAttribute('placeholder', newValue);
+        } else if (name === 'title') {
+            this.ctrl.setAttribute('title', newValue);
+        } else if (name === 'readonly') {
+            const cls = UIDefaults.classes;
+            if (newValue === "true") {
+                this.ctrl.classList.add(cls.textarea_readonly());
+                this.ctrl.setAttribute('disabled', 'true');
+            } else {
+                this.ctrl.classList.remove(cls.textarea_readonly());
+                this.ctrl.removeAttribute('disabled');
+            }
+        } else if (name === 'rows') {
+            this.ctrl.setAttribute('rows', newValue);
+        }
+    }
+
+    connectedCallback() {
+        this.#initializer.run(() => {
+
+            const cls = UIDefaults.classes;
+            const id = newUId();
+
+            this.classList.add(cls.wkv_comp());
+            this.label = getOrCreateCompLabelFor(this);
+            dolem(this.label).class(cls.wkv_label_ctrl()).attribs({ for: id });
+            if (!this.contains(this.label)) {
+                this.appendChild(this.label);
+            }
+
+            this.ctrl = (this.querySelector("textarea") || document.createElement("textarea")) as HTMLTextAreaElement;
+            dolem(this.ctrl).class(cls.wkv_textarea_ctrl()).attribs({ id: id, ...UIDefaults.attributes.no_text_checks });
+            if (!this.contains(this.ctrl)) {
+                this.appendChild(this.ctrl);
+            }
+
+        });
+    }
+
+    setLabelText(text: string) {
+        this.label.textContent = text;
+        return this;
+    }
+
+    setValue(value: string) {
+        this.ctrl.value = value;
+        return this;
+    }
+
+    getValue(): string {
+        return this.ctrl.value;
+    }
+}
+
+/**
+ * Simple button component
+ */
+export class ButtonComp extends HTMLElement {
+    static TagName = "button-comp";
+
+    static observedAttributes = ['text', 'iconname', 'title'];
+
+    label!: HTMLLabelElement;
+    ctrl!: HTMLButtonElement;
+    #initializer = new CompInitializer();
+
+    attributeChangedCallback(name: string, oldValue: string, newValue: string) {
+        this.connectedCallback();
+        if (name === 'text') {
+            this.ctrl.textContent = newValue;
+        } else if (name === 'title') {
+            this.ctrl.setAttribute('title', newValue);
+        } else if (name === 'iconname') {
+            this.ctrl.classList.add(...Icons.getIconClasses(newValue), UIDefaults.classes.wkv_button_icon());
+        }
+    }
+
+    connectedCallback() {
+        this.#initializer.run(() => {
+
+            const cls = UIDefaults.classes;
+            const id = newUId();
+
+            this.classList.add(cls.wkv_comp());
+
+            this.label = getOrCreateCompLabelFor(this);
+            dolem(this.label).class(cls.wkv_label_ctrl()).attribs({ for: id });
+            if (!this.contains(this.label)) {
+                this.appendChild(this.label);
+            }
+
+            this.ctrl = (this.querySelector("button") || document.createElement("button")) as HTMLButtonElement;
+            dolem(this.ctrl).class(cls.wkv_button_ctrl()).attribs({ type: "button", id: id });
+            if (!this.contains(this.ctrl)) {
+                this.appendChild(this.ctrl);
+            }
+
+        });
+    }
+
+    setLabelText(text: string) {
+        this.label.textContent = text;
+        return this;
+    }
+
+    setText(text: string) {
+        this.ctrl.textContent = text;
+        return this;
+    }
+
+    setAction(cb: () => void, title?: string) {
+        if (title) { this.ctrl.title = title; }
+        onClicked(this.ctrl, cb);
+        return this;
+    }
+
+    setEnabled(flag: boolean) {
+        this.ctrl.disabled = !flag;
+        return this;
+    }
+
+}
+
+/**
+ * Simple icon bar component
+ */
+export class IconbarComp extends HTMLElement {
+    static TagName = "iconbar-comp";
+
+    static observedAttributes = [];
+
+    #icons: Record<string, ActionIcon> = {};
+    #initializer = new CompInitializer();
+
+    attributeChangedCallback(name: string, oldValue: string, newValue: string) {
+        this.connectedCallback();
+    }
+
+    connectedCallback() {
+        this.#initializer.run(() => {
+
+            const cls = UIDefaults.classes;
+
+            this.classList.add(cls.wkv_comp());
+
+            // Collect child a-icon elements
+
+            for (const icon of this.querySelectorAll(ActionIcon.TagName)) {
+                const name = icon.getAttribute('iconname');
+                if (name) {
+                    this.#icons[name] = icon as ActionIcon;
+                }
+            }
+
+        });
+    }
+
+    getIcons(): Record<string, ActionIcon> {
+        return this.#icons;
+    }
+    getIcon(name: string) {
+        return this.#icons[name];
+    }
+}
+
+/**
+ * Simple radiobutton input component
+ */
+export class RadioButtonComp extends HTMLElement implements ValueComp {
+    static TagName = "radio-button-comp";
+
+    static observedAttributes = ['label', 'group', 'title'];
+
+    label!: HTMLLabelElement;
+    ctrl!: HTMLInputElement;
+    #initializer = new CompInitializer();
+
+    attributeChangedCallback(name: string, oldValue: string, newValue: string) {
+        this.connectedCallback();
+        if (name === 'label') {
+            this.label.textContent = newValue;
+        } else if (name === 'group') {
+            this.ctrl.setAttribute('name', newValue);
+        } else if (name === 'title') {
+            this.ctrl.setAttribute('title', newValue);
+        }
+    }
+
+    connectedCallback() {
+        this.#initializer.run(() => {
+
+            const cls = UIDefaults.classes;
+            const id = newUId();
+
+            this.classList.add(cls.wkv_comp());
+
+            this.ctrl = (this.querySelector("input") || document.createElement("input")) as HTMLInputElement;
+            dolem(this.ctrl).class(cls.wkv_value_ctrl(), cls.wkv_radiobutton_ctrl()).attribs({ type: "radio", id: id });
+            if (!this.contains(this.ctrl)) {
+                this.appendChild(this.ctrl);
+            }
+
+            this.label = getOrCreateCompLabelFor(this, true);
+            dolem(this.label).class(cls.wkv_label_ctrl()).attribs({ for: id });
+            if (!this.contains(this.label)) {
+                this.appendChild(this.label);
+            }
+
+        });
+    }
+
+    setLabelText(text: string) {
+        this.label.textContent = text;
+        return this;
+    }
+
+    setEnabled(flag: boolean) {
+        this.ctrl.disabled = !flag;
+        return this;
+    }
+
+    setValue(value: string) {
+        const newValue = toBooleanValue(value);
+        if (this.ctrl.checked === newValue) {
+            return this;
+        }
+        this.ctrl.checked = newValue;
+        this.ctrl.dispatchEvent(
+            new Event("change", { bubbles: true })
+        );
+        return this;
+    }
+
+    getValue(): string {
+        return this.ctrl.checked.toString();
+    }
+
+    isChecked(): boolean {
+        return this.ctrl.checked;
+    }
+}
+
+/**
+ * Simple radiobutton input component
+ */
+export class CheckBoxComp extends HTMLElement implements ValueComp {
+    static TagName = "check-box-comp";
+
+    static observedAttributes = ['label', 'title'];
+
+    label!: HTMLLabelElement;
+    ctrl!: HTMLInputElement;
+    #initializer = new CompInitializer();
+
+    attributeChangedCallback(name: string, oldValue: string, newValue: string) {
+        this.connectedCallback();
+        if (name === 'label') {
+            this.label.textContent = newValue;
+        } else if (name === 'title') {
+            this.ctrl.setAttribute('title', newValue);
+        }
+    }
+
+    connectedCallback() {
+        this.#initializer.run(() => {
+            const cls = UIDefaults.classes;
+            const id = newUId();
+
+            this.classList.add(cls.wkv_comp());
+
+            this.ctrl = (this.querySelector("input") || document.createElement("input")) as HTMLInputElement;
+            dolem(this.ctrl).class(cls.wkv_value_ctrl(), cls.wkv_checkbox_ctrl()).attribs({ type: "checkbox", id: id });
+            if (!this.contains(this.ctrl)) {
+                this.appendChild(this.ctrl);
+            }
+
+            this.label = getOrCreateCompLabelFor(this, true);
+            dolem(this.label).class(cls.wkv_label_ctrl()).attribs({ for: id });
+            if (!this.contains(this.label)) {
+                this.appendChild(this.label);
+            }
+
+        });
+    }
+
+    setLabelText(text: string) {
+        this.label.textContent = text;
+        return this;
+    }
+
+    setEnabled(flag: boolean) {
+        this.ctrl.disabled = !flag;
+        return this;
+    }
+
+    setValue(value: string) {
+        this.ctrl.checked = toBooleanValue(value);
+        return this;
+    }
+
+    getValue(): string {
+        return this.ctrl.checked.toString();
+    }
+
+    isChecked(): boolean {
+        return this.ctrl.checked;
+    }
+}
+
+
+/**
+ * Simple combobox input component
+ */
+export class ComboboxComp extends HTMLElement implements ValueComp {
+    static TagName = "combobox-comp";
+
+    static observedAttributes = ['placeholder', 'title', 'options'];
+
+    label!: HTMLLabelElement;
+    ctrl!: HTMLInputElement;
+    #dataList!: DataList;
+    #initializer = new CompInitializer();
+
+    attributeChangedCallback(name: string, oldValue: string, newValue: string) {
+        this.connectedCallback();
+        if (name === 'placeholder') {
+            this.ctrl.setAttribute('placeholder', newValue);
+        } else if (name === 'title') {
+            this.ctrl.setAttribute('title', newValue);
+        } else if (name === 'options') {
+            this.#dataList.setOptions(newValue.split(','));
+        }
+    }
+
+    connectedCallback() {
+        this.#initializer.run(() => {
+
+            const cls = UIDefaults.classes;
+
+            const type = this.getAttribute('type') || 'text';
+            const id = newUId();
+
+            this.classList.add(cls.wkv_comp());
+
+            this.label = getOrCreateCompLabelFor(this);
+            dolem(this.label).class(cls.wkv_label_ctrl()).attribs({ for: id });
+            if (!this.contains(this.label)) {
+                this.appendChild(this.label);
+            }
+
+            this.ctrl = (this.querySelector("input") || document.createElement("input")) as HTMLInputElement;
+            dolem(this.ctrl).class(cls.wkv_value_ctrl()).attribs({ type: type, id: id, ...UIDefaults.attributes.no_text_checks });
+            if (!this.contains(this.ctrl)) {
+                this.appendChild(this.ctrl);
+            }
+
+            const dataListElement = document.createElement("datalist") as HTMLDataListElement;
+            this.appendChild(dataListElement);
+            this.#dataList = new DataList(this.ctrl, dataListElement);
+
+        });
+    }
+
+    setLabelText(text: string) {
+        this.label.textContent = text;
+        return this;
+    }
+
+    setEnabled(flag: boolean) {
+        this.ctrl.disabled = !flag;
+        return this;
+    }
+
+    setValue(value: string) {
+        this.ctrl.value = value;
+        return this;
+    }
+
+    getValue(): string {
+        return this.ctrl.value;
+    }
+}
 
 export function registerUIWebComponents() {
     customElements.define(WbTitlebar.TagName, WbTitlebar);
     customElements.define(WbSidebar.TagName, WbSidebar);
     customElements.define(WbStatusline.TagName, WbStatusline);
+    customElements.define(ViewTitlebar.TagName, ViewTitlebar);
     customElements.define(ActionIcon.TagName, ActionIcon);
     customElements.define(SimpleCrudComp.TagName, SimpleCrudComp);
+    customElements.define(TextfieldComp.TagName, TextfieldComp);
+    customElements.define(TextareaComp.TagName, TextareaComp);
+    customElements.define(ButtonComp.TagName, ButtonComp);
+    customElements.define(IconbarComp.TagName, IconbarComp);
+    customElements.define(RadioButtonComp.TagName, RadioButtonComp);
+    customElements.define(CheckBoxComp.TagName, CheckBoxComp);
+    customElements.define(ComboboxComp.TagName, ComboboxComp);
 }
+

@@ -5,7 +5,6 @@
 	"topicList": [
 		{
 			"text": "System",
-			"icon": "gi_system",
 			"items": [
 				{
 					"text": "Infos",
@@ -20,12 +19,7 @@
 		},
 		{
 			"text": "Tools",
-			"icon": "tools",
 			"items": [
-				{
-					"text": "DB Connections",
-					"feature": "toolsDBConnections"
-				},
 				{
 					"text": "JS Playground",
 					"feature": "toolsJSPlayground"
@@ -34,20 +28,7 @@
 		},
 		{
 			"text": "Server Commands",
-			"icon": "command",
 			"items": [
-				{
-					"text": "Sample: shell script",
-					"feature": "cmdSampleShellCall"
-				},
-				{
-					"text": "Sample: java extension",
-					"feature": "cmdSampleExtension"
-				},
-				{
-					"text": "Sample: build script",
-					"feature": "cmdSampleBuildProject"
-				}
 			]
 		}
 	],

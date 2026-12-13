@@ -13,3 +13,8 @@ That can be done by:
 - and of course, by just building something new ...
 
 see also: <a href="https://github.com/iqbserve/JamnJPSApp">JamnJPSApp</a>
+
+## Important
+
+This Spring based implementation is a concept proof.<br>The used WebApp is a COPY of the Jamn demo WebApp and NOT integrated in the SpringApp Build and not maintained.
+- The web app build MUST be started manually - see "build-web.cmd"

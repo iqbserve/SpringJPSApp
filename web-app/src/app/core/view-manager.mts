@@ -1,10 +1,18 @@
 /* Authored by iqbserve.de */
 
-import { WorkView, StandardDialog } from 'core/view-classes.mjs';
-import { DialogMessage } from 'types/commons';
+import { WorkView, StandardDialog, ViewClosedNtf, ViewOpenedNtf } from 'core/view-classes.mjs';
+import { DlgMessage } from "./view-classes.mjs";
 
-/* Types */
-type ViewEntry = { view: WorkView, cart: HTMLElement }
+import { WorkbenchInterface } from 'app/workbench.mjs';
+
+class ViewEntry {
+	view: WorkView;
+	cart: HTMLElement | null = null;
+
+	constructor(view: WorkView) {
+		this.view = view;
+	}
+}
 
 /**
  * <pre>
@@ -17,12 +25,14 @@ export class WorkbenchViewManager {
 	#registeredViews: Record<string, ViewEntry>;
 
 	#standardDlg: StandardDialog;
+	#wbApp: typeof WorkbenchInterface;
 
-	constructor(workareaElem: HTMLElement) {
+	constructor(workareaElem: HTMLElement, wbApp : typeof WorkbenchInterface) {
 		this.#workarea = workareaElem;
 		this.#registeredViews = {};
 
 		this.#standardDlg = new StandardDialog(document.getElementsByTagName("main")[0]);
+		this.#wbApp = wbApp;
 	}
 
 	openView(view: WorkView) {
@@ -38,7 +48,7 @@ export class WorkbenchViewManager {
 	closeView(view: WorkView | string) {
 		let viewEntry: ViewEntry;
 		if (view instanceof WorkView) {
-			viewEntry = this.#registeredViews[view.id];
+			viewEntry = this.#registeredViews[view.getViewId()];
 		} else {
 			viewEntry = this.#registeredViews[view];
 		}
@@ -47,60 +57,67 @@ export class WorkbenchViewManager {
 		if (viewEntry.view.close()) {
 			// then this viewmanager does the visual close
 			this.#setViewCartVisible(viewEntry.cart, false);
+			this.#wbApp.publish(new ViewClosedNtf());
 		}
 	}
 
-	#resolveViewRegistration(view, cb) {
-		let viewEntry = this.#registeredViews[view.id];
+	#resolveViewRegistration(view: WorkView, cb: (viewEntry: ViewEntry) => void) {
+		let viewEntry = this.#registeredViews[view.getViewId()];
 		if (viewEntry) {
 			cb(viewEntry);
 		} else {
-			viewEntry = { view: view, cart: null };
-			this.#registeredViews[view.id] = viewEntry;
-			if (Object.hasOwn(view, "viewManager") && !view.viewManager) {
-				view.viewManager = this;
-			}
+			viewEntry = new ViewEntry(view);
+			this.#registeredViews[view.getViewId()] = viewEntry;
+			view.setViewManager(this);
 
+			//the point where the view element is created and added to the dom 
 			view.getViewElement((element) => {
-				const viewCart = this.#createViewCartridge(view.id, element);
+				const viewCart = this.#createViewCartridge(view.getViewId(), element);
 				this.#workarea.prepend(viewCart);
+				//invoke initialization after view is added to the dom
+				view.initialize();
 				cb(viewEntry);
 			});
 		}
 	}
 
 	#openViewImpl(viewEntry: ViewEntry) {
-		this.#closeAllCloseableViews();
+		this.#closeAllCloseableViews(viewEntry);
+		const wasOpen = viewEntry.view.state.isOpen;
 		viewEntry.view.open();
 		this.moveView(viewEntry.view, "1");
 		this.#setViewCartVisible(viewEntry.cart, true);
 		this.#scrollToTop();
-	}
-
-	//the container dom element used by the view manager
-	#createViewCartridge(viewId, viewElement) {
-		const viewCart = document.createElement("div");
-		viewCart.id = "view.cartridge." + viewId;
-		viewCart.style = "visibility: visible; display: block;"
-		viewCart.appendChild(viewElement);
-
-		this.#registeredViews[viewId].cart = viewCart;
-		return viewCart;
-	}
-
-	#setViewCartVisible(viewCart, flag) {
-		if (flag) {
-			viewCart.style["display"] = "block";
-			viewCart.style["visibility"] = "visible";
-		} else if (this.#workarea.children.length > 0) {
-			viewCart.style["display"] = "none";
+		if (!wasOpen) {
+			this.#wbApp.publish(new ViewOpenedNtf());
 		}
 	}
 
-	#closeAllCloseableViews() {
+	//the container dom element used by the view manager
+	#createViewCartridge(viewId: string, viewElement: HTMLElement) {
+		const viewCart = document.createElement("div");
+		viewCart.id = "view.cartridge." + viewId;
+		viewCart.style.cssText = "visibility: visible; display: block;"
+		viewCart.appendChild(viewElement);
+
+		(this.#registeredViews[viewId] as ViewEntry).cart = viewCart;
+		return viewCart;
+	}
+
+	#setViewCartVisible(viewCart: HTMLElement | null, flag: boolean) {
+		if (!viewCart) { return; }
+		if (flag) {
+			viewCart.style.setProperty("display", "block");
+			viewCart.style.setProperty("visibility", "visible");
+		} else if (this.#workarea.children.length > 0) {
+			viewCart.style.setProperty("display", "none");
+		}
+	}
+
+	#closeAllCloseableViews(viewEntryToOpen: ViewEntry) {
 		for (const key in this.#registeredViews) {
 			const viewEntry = this.#registeredViews[key];
-			if (viewEntry.cart) {
+			if (viewEntry.cart && viewEntry !== viewEntryToOpen) {
 				this.closeView(viewEntry.view);
 			}
 		}
@@ -123,7 +140,7 @@ export class WorkbenchViewManager {
 	stepViewsDown() {
 		const children = this.#getVisibleChildren();
 		if (children.length > 1) {
-			this.#workarea.insertBefore(children.at(-1), children[0]);
+			this.#workarea.insertBefore(children.at(-1) as HTMLElement, children[0]);
 			this.#scrollToTop();
 		}
 	}
@@ -136,9 +153,23 @@ export class WorkbenchViewManager {
 		}
 	}
 
+	//TODO
+	hasCollapseableViews() : boolean {
+		const children = this.#getVisibleChildren();
+		for (const child of children) {
+			const id = child.firstElementChild?.id as string;
+			const viewEntry = this.#registeredViews[id];
+			if(viewEntry && !viewEntry.view.state.isCollapsed){
+				return true;
+			}
+		}
+		return false;
+	}
+
 	moveView(view: WorkView, position: string) {
 		const elemCount = this.#workarea.children.length;
-		const viewCart = this.#registeredViews[view.id].cart;
+		const viewCart = this.#registeredViews[view.getViewId()].cart;
+		if (!viewCart) { return; }
 
 		if (Number.isNaN(Number.parseInt(position))) {
 			let idx: number;
@@ -169,11 +200,11 @@ export class WorkbenchViewManager {
 		}
 	}
 
-	promptUserInput(msg: DialogMessage, cb: (value: string) => void) {
+	promptUserInput(msg: DlgMessage, cb: (value: string) => void) {
 		this.#standardDlg.openInput(msg, cb);
 	}
 
-	promptConfirmation(msg: DialogMessage, cb: (value: boolean) => void) {
+	promptConfirmation(msg: DlgMessage, cb: (value: boolean) => void) {
 		this.#standardDlg.openConfirmation(msg, cb);
 	}
 }

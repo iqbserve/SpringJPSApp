@@ -2,19 +2,18 @@
 
 A small, experimental scaffold for building individual All-in-One apps and tools based on Spring Boot.
 
-The spring app serves as an extensible micro server. The web app as the extensible frontend.
+The project is the SpringBoot based counterpart to the <a href="https://github.com/iqbserve/JamnJPSApp">JamnJPSApp</a> project.
 
-In this context, 'extensible' means that new functionalities can be implemented <b>without</b> having to modify or rebuild the Spring application itself.
+The objectives easy use- and extensibility - without having to rebuild the application itself or meet specifications - are the same.
 
-That can be done by:
-- adding java extensions for the server 
-- adding javascripts for the server 
-- adding or changing js modules in the web app
+It can be done by adding or changing:
+- java extensions
+- java integrated javascripts 
+- javascript GUI modules
 - and of course, by just building something new ...
 
-see also: <a href="https://github.com/iqbserve/JamnJPSApp">JamnJPSApp</a>
 
 ## Important
 
-This Spring based implementation is a concept proof.<br>The used WebApp is a COPY of the Jamn demo WebApp and NOT integrated in the SpringApp Build and not maintained.
+The used WebApp is a COPY of the Jamn demo WebApp and NOT integrated in the SpringApp Build and not maintained.
 - The web app build MUST be started manually - see "build-web.cmd"
